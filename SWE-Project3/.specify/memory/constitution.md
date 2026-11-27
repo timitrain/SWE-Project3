@@ -1,50 +1,157 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+SYNC IMPACT REPORT (temporary; remove before committing)
+Version change: (template, unversioned) → 1.0.0
+Modified principles: none (initial adoption; all template placeholders replaced)
+Added sections: Core Principles I–VI; Additional Constraints; Development Workflow and
+  Quality Gates; Governance
+Removed sections: none
+Deferred TODOs: none. Tech stack is intentionally unspecified (left to /speckit-plan).
+Source note: the layered-architecture inputs were read from
+  docs/baseline/architecture_diagram/layer_specific_notes_and_descriptions.txt and
+  docs/baseline/architecture_diagram/architecture_diagram_overview.mmd (the paths named in the
+  request, layer_notes.txt and architecture_overview.mmd, do not exist).
+-->
+# Pharmafind Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Strict Layered Architecture and Dependency Direction
+Pharmafind MUST follow the documented five-layer architecture: L1 Presentation, L2 Interface
+Management and Security, L3 App Logic, L4 Data and System Services, L5 External Systems.
+- Dependencies MUST flow only in the documented direction: L1 → L2 (HTTPS requests/responses),
+  L2 → L3 (calls), L2 → L4 (DB access for authentication and access control only),
+  L3 → L4 (data access and external-system calls), L4 → L5 (external-system calls).
+- Upward calls and layer skipping are forbidden. In particular: L1 MUST NOT reach L3, L4 or L5;
+  L3 MUST NOT call L2 or L1; L5 systems MUST be reached only through an L4 adapter.
+- Business rules (search ranking, verification gating, feed validation rules, notification
+  policy) MUST live in L3. L2 handles request validation, authentication and authorization
+  only. L1 holds no business rules.
+- All pharmacy stock/price data, whether from a portal CSV upload or an automatic POS feed, MUST
+  enter through the single Feed Import component.
+- Each component MUST be placed in the layer the architecture documents assign it. Moving a
+  component or adding a dependency edge requires a documented amendment to the architecture
+  baseline in the same change.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Rationale: The layering is the system's main structural contract. It keeps external systems
+replaceable and keeps security and business rules in one predictable place.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### II. Per-Pharmacy Data Isolation (NON-NEGOTIABLE)
+A pharmacy MUST only be able to read or change its own data.
+- Every query and every mutation touching pharmacy-owned data (listings, stock, prices, feeds,
+  sync logs, profiles, license documents, uploaded files) MUST be scoped by the authenticated
+  pharmacy's identity, derived server-side from the session. A client-supplied pharmacy ID
+  MUST NOT be trusted.
+- Isolation MUST be enforced at the data-access level so that new endpoints cannot bypass it by
+  forgetting a filter. Unscoped access to pharmacy-owned data is permitted only to the admin
+  role and to system jobs, and MUST be explicit and auditable.
+- Feed Import MUST reject any row or file whose pharmacy attribution does not match the
+  submitting pharmacy.
+- Unverified pharmacies MUST NOT appear in consumer search results. Consumers MAY search without
+  logging in but MUST NOT gain access to any pharmacy-side or admin function.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Rationale: Pharmacies share the platform but not each other's commercial data. A leak is a
+trust and security failure.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### III. Mockable Interfaces for External Adapters
+Every external system (Email, Drug Reference, POS feed connector, Pharmacy License Check,
+Directions, Geocoding) MUST be accessed through an adapter interface in L4.
+- Each adapter MUST define its contract as an interface/abstraction owned by Pharmafind. Callers
+  in L3 MUST depend on the interface, never on a vendor SDK or concrete client.
+- Every adapter MUST ship with a fake/mock implementation usable in development and automated
+  tests, selectable by configuration with no code changes.
+- Automated tests MUST NOT call real external systems.
+- The POS feed connector interface MUST support one-to-many pharmacy connections.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Rationale: The architecture states adapters can be replaced with fake versions. This makes the
+project testable and demonstrable without live third-party services.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### IV. Graceful Degradation on Adapter Failure
+A failure, timeout or invalid response from an external adapter MUST NOT take down unrelated
+functionality or corrupt data.
+- Every adapter call MUST have a bounded timeout and defined failure behavior. Failures MUST be
+  caught at the adapter boundary and surfaced to L3 as typed errors.
+- Required degraded behaviors: Geocoding failure → search still works by other means and the
+  user is told location ranking is unavailable; Directions failure → results still display
+  without a route link; Drug Reference failure → previously cached product data is used and the
+  nightly refresh is retried later; Email failure → the notification is queued and retried
+  (about every 5 minutes) without losing it; POS feed failure → the last good data is kept, the
+  failure is logged, and stale-sync handling (older than 24 hours triggers an alert) applies;
+  License Check failure → the pharmacy stays pending and can be reviewed manually by an admin.
+- A failed or partly invalid feed MUST NOT overwrite valid existing listings with bad data.
+- Adapter failures MUST be logged with enough context to diagnose them, without logging secrets
+  or personal data.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+Rationale: Pharmafind depends on six outside systems that it does not control. Users must still
+be able to find medicine when one of them is down.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### V. Exact Decimal Handling for Pricing
+Product prices MUST be represented, stored, transferred and computed with exact decimal types.
+- Binary floating-point types MUST NOT be used for prices at any layer, including database
+  columns, API payloads, feed parsing and comparison or sorting logic.
+- Currency and scale (decimal places) MUST be defined once and applied consistently. Rounding
+  rules MUST be explicit and tested.
+- API payloads MUST carry prices in a lossless form (decimal string or integer minor units).
+- Feed Import MUST reject prices that are non-numeric, zero, negative or exceed the defined scale.
+
+Rationale: Inexact prices produce wrong comparisons across pharmacies, which is the core value
+of the product.
+
+### VI. Mandatory Automated Tests Before Completion (NON-NEGOTIABLE)
+No feature, user story or task MAY be marked complete until automated tests exist and pass for
+each of the following that apply to it:
+- **Input validation**: malformed, missing, out-of-range and boundary input is rejected at L2 and
+  in Feed Import (positive price, whole-number stock, existing catalog ID, required fields).
+- **Data isolation**: tests show that pharmacy A cannot read or mutate pharmacy B's data through
+  any endpoint or job touched by the feature, including identifier-guessing attempts.
+- **Access rules**: role-based tests cover consumer (anonymous), pharmacy staff, admin, and
+  unverified-pharmacy behavior, including that denied requests return the correct error.
+- Tests MUST use the mock adapters from Principle III. Features involving an adapter MUST also
+  have a test of the degraded behavior from Principle IV.
+- Tests SHOULD be written before or alongside the implementation. The tests MUST be committed in
+  the same change as the feature.
+
+Rationale: These three areas carry the greatest security and correctness risk, so they gate
+completion.
+
+## Additional Constraints
+
+- **Feed contract**: Pharmacy feeds MUST use Pharmafind's standard format and identify products
+  by Pharmafind catalog IDs. Non-conforming feeds are rejected, not translated.
+- **Transport and authentication**: All client-to-API traffic MUST use HTTPS with JSON
+  responses. Passwords MUST be stored only as salted hashes from a vetted algorithm. Secrets and
+  adapter credentials MUST NOT be committed to the repository.
+- **Data stores**: Relational storage with geographic support holds accounts, pharmacies,
+  products, listings, sync logs and the job table. Uploaded CSV feeds and license documents live
+  in File Storage.
+- **Technology stack**: Not fixed by this constitution. It is chosen in the implementation plan
+  and MUST satisfy the principles above.
+- **Baseline documents**: The requirements and models under `docs/baseline/` are the starting
+  reference. Features MUST NOT contradict them without an explicit, documented change.
+
+## Development Workflow and Quality Gates
+
+- Every plan MUST include a Constitution Check against Principles I–VI before design and again
+  after design. Violations MUST be listed in the plan's complexity/justification section.
+- Every spec and task list MUST identify the layer(s) each component belongs to and the adapter
+  mocks and degradation behavior required.
+- Every change MUST be reviewed against this constitution before merge. Reviewers MUST block
+  changes that violate a principle or lack the tests required by Principle VI.
+- All tests MUST pass in automated runs before a feature is marked complete.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes other project practices. Where a spec, plan, task or habit
+conflicts with it, the constitution wins until it is formally amended.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+- **Amendment procedure**: Amendments are proposed as a change to this file with a written
+  rationale and a note of any impact on existing specs, plans and code. They take effect when
+  approved by the project team and merged. Principles marked NON-NEGOTIABLE (II and VI) require
+  unanimous team approval to weaken or remove.
+- **Versioning policy**: Semantic versioning. MAJOR for backward-incompatible removal or
+  redefinition of a principle; MINOR for a new principle or section or materially expanded
+  guidance; PATCH for clarifications and wording fixes.
+- **Compliance review**: Compliance is checked in every plan (Constitution Check) and every code
+  review. Unjustified deviations MUST be fixed before completion. Justified exceptions MUST be
+  recorded in the plan with the reason and a rejected simpler alternative.
+
+**Version**: 1.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-27
