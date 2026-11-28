@@ -70,9 +70,10 @@ A failure, timeout or invalid response from an external adapter MUST NOT take do
 functionality or corrupt data.
 - Every adapter call MUST have a bounded timeout and defined failure behavior. Failures MUST be
   caught at the adapter boundary and surfaced to L3 as typed errors.
-- Required degraded behaviors: Geocoding failure → search still works by other means and the
-  user is told location ranking is unavailable; Directions failure → results still display
-  without a route link; Drug Reference failure → previously cached product data is used and the
+- Required degraded behaviors: Geocoding failure → search still works by other means and the user is told location ranking
+  is unavailable; during pharmacy registration or address changes, the submission is saved with
+  its location marked unconfirmed and geocoding is retried, and a pharmacy MUST NOT become
+  verified without confirmed coordinates; Drug Reference failure → previously cached product data is used and the
   nightly refresh is retried later; Email failure → the notification is queued and retried
   (about every 5 minutes) without losing it; POS feed failure → the last good data is kept, the
   failure is logged, and stale-sync handling (older than 24 hours triggers an alert) applies;
@@ -80,6 +81,9 @@ functionality or corrupt data.
 - A failed or partly invalid feed MUST NOT overwrite valid existing listings with bad data.
 - Adapter failures MUST be logged with enough context to diagnose them, without logging secrets
   or personal data.
+- An adapter being unavailable MUST be handled differently from an adapter returning a
+  negative answer (no match, not found, rejected). Unavailability MUST NOT be reported to the
+  user as an error in their input.
 
 Rationale: Pharmafind depends on six outside systems that it does not control. Users must still
 be able to find medicine when one of them is down.
