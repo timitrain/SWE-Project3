@@ -113,6 +113,48 @@ each of the following that apply to it:
 Rationale: These three areas carry the greatest security and correctness risk, so they gate
 completion.
 
+### VII. Accessibility is a Core Requirement, Not an Enhancement (NON-NEGOTIABLE)
+
+Consumers with limited mobility, disabilities, or chronic conditions MUST be able to decide whether
+a trip to the presented pharmacy/pharmacies is worthwhile before leaving home. A feature that fails this is considered not complete.
+
+Trustworthy trip information
+- Search results MUST show the exact presentation and dosage, never only a yes/no
+  stock indicator.
+- Every result MUST show when it was last updated. Data older than 24 hours MUST be
+  labeled as likely out of date.
+- Wheelchair accessibility MUST be shown when the data is available. Missing data
+  MUST NOT be presented as either "accessible" or "not accessible".
+- Pharmacy name, stock status, price and presentation MUST be visible in the results
+  list without extra taps.
+
+Accessible interfaces
+- All user interfaces (consumer app, pharmacy portal, admin console) MUST meet
+  WCAG 2.2 Level AA. Native mobile screens MUST meet the equivalent criteria.
+- Information MUST NOT be conveyed by color, icon or position alone. This includes
+  stock status, stale data, verification and accessibility indicators.
+
+Verification
+- Each spec that includes a user interface MUST state accessibility acceptance criteria.
+- Each plan MUST say how they will be tested, using both automated checks or more manual approaches.
+- A pull request with a known violation MUST NOT be merged.
+Rationale: For these users, a wasted or wrong trip has a real physical cost.
+
+### VIII. User Safety and Informational Integrity (NON-NEGOTIABLE)
+ 
+- Pharmafind is an information and discovery tool. It MUST NOT provide medical advice, diagnoses, dosing recommendations, or substitution suggestions presented as clinical guidance.
+- Pharmacy-specific data (presentation, strength, pack size, price) MUST never be conflated with general product data, and MUST never be displayed for a different presentation than the one it belongs to.
+- When two products have similar names but different active ingredients, strengths, or forms, the UI MUST make the differences unmistakable. Look-alike confusion is a safety risk, not a cosmetic issue.
+- Prescription-only products MUST be clearly labeled as such. The app MUST NOT facilitate purchasing or reserving prescription-only products in any way that bypasses legal prescription requirements.
+- A clear, persistent disclaimer MUST direct users to consult a pharmacist or healthcare professional for clinical questions.
+
+Rationale: People may act on what Pharmafind shows when choosing which medicine to
+travel for and buy. Confusing one strength, form or active ingredient with another can
+harm their health, and a user with limited mobility may also lose a costly trip. The app
+reports what pharmacies stock; clinical decisions belong to qualified professionals, so
+it must present product information precisely and never appear to give medical advice.
+
+
 ## Additional Constraints
 
 - **Feed contract**: Pharmacy feeds MUST use Pharmafind's standard format and identify products
