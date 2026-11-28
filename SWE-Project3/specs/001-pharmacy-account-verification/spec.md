@@ -172,7 +172,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 
 - **FR-023**: Consumer search results MUST include only pharmacies with status "verified", and MUST mark each with a "verified pharmacy" badge.
 - **FR-024**: Pharmacies with status "pending" or "rejected" MUST NOT appear in any consumer-facing result, and this MUST take effect within 1 to 2 minutes when status changes.
-- **FR-025**: Every read or change of pharmacy-owned data by staff MUST be limited to the pharmacy linked to the logged-in account, determined from the login session and not from any value supplied by the client; other pharmacies' data MUST be indistinguishable from nonexistent data.
+- **FR-025**: Every read or change of pharmacy-owned data by staff MUST be limited to the pharmacy linked to the logged-in account, determined from the login session and not from any value supplied by the client; other pharmacies' data MUST be indistinguishable from nonexistent data. Access to a pharmacy is determined by the staff account's link to that pharmacy, so that allowing more staff per pharmacy later does not change the access rules.
 - **FR-026**: The system MUST deny, with an appropriate message, every request made by a role that lacks permission for it, including anonymous users reaching pharmacy functions and staff reaching administrator functions.
 - **FR-027**: Stored license documents MUST be viewable only by administrators and by the staff of the owning pharmacy.
 
@@ -218,3 +218,10 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - Account details and consumer searching beyond verified-only filtering (ranking, product data, stock freshness) belong to other features; this feature only supplies the verified filter and badge.
 - The initial release covers a single city or region, as set out in the baseline requirements.
 - This feature relies on the baseline requirements in `docs/baseline/` and the project constitution in `.specify/memory/constitution.md`, including the rule that external systems (email, licensing registry, geocoding for the address) are accessed through replaceable adapters and fail gracefully.
+
+
+## Baseline Deviations
+
+| Baseline source | Baseline says | This spec says | Reason | Revisit |
+|---|---|---|---|---|
+| docs/baseline/class_diagram/class_diagram.mmd (`Staff 1..* works-at 1 Pharmacy`) | A pharmacy can have one or more staff accounts | Exactly one staff account per pharmacy in this release | No persona or 1-pager story needs more than one staff member (Patricia manages a single pharmacy alone); adding staff would need an invite and role flow that is out of scope | Future feature: "Additional pharmacy staff" |
