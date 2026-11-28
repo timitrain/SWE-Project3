@@ -170,6 +170,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 **Automatic POS feed**
 
 - **FR-012**: Staff MUST be able to connect an automatic feed for their own pharmacy by entering the feed address and a pull interval within the allowed range.
+- **FR-012a**: Feed credentials entered by staff MUST be stored protected, MUST NOT be shown again in full after saving, and MUST NOT appear in logs, summaries or error messages.
 - **FR-013**: The system MUST test the connection before enabling the feed, and MUST enable and schedule it only if the test succeeds. A failed test MUST leave the feed disabled and show a clear error.
 - **FR-014**: An enabled feed MUST be pulled automatically on its interval with no manager action, and pulled data MUST pass through the same file-conformance and row checks, saving, and summary as a CSV upload.
 - **FR-015**: A failed pull, or a pull returning non-conforming data, MUST NOT change existing listings, MUST be recorded, and MUST be shown on the dashboard as a failed attempt.
