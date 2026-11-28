@@ -1,0 +1,226 @@
+# Feature Specification: Pharmacy Data Management
+
+**Feature Branch**: `002-pharmacy-data-management` (no git branch created; spec directory only)
+
+**Created**: 2026-11-28
+
+**Status**: Draft
+
+**Input**: User description: "Pharmafind pharmacy data management. Builds on accounts and verification. Staff keep stock and price current by manual entry, CSV upload or an automatic POS feed they connect and test. A file not in the standard format is rejected entirely; in a conforming file, invalid rows are rejected and valid rows saved, with a summary. A dashboard shows the last successful update and a preview of the public listing. Manual saves count as updates. Staff are emailed once when data becomes more than 24 hours old, and failed emails are retried."
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Update stock and price by hand (Priority: P1)
+
+A pharmacy manager (such as Patricia, at a small pharmacy) opens the listing editor, picks a product from the Pharmafind catalog (or one already listed), enters the stock count and price, and saves. The save is confirmed, or the manager is told exactly what is wrong.
+
+**Why this priority**: This is the simplest way to get data into Pharmafind and the only option for pharmacies without an inventory system. It is the minimum viable data path.
+
+**Independent Test**: Log in as staff of a registered pharmacy, add a listing for a catalog product with a valid stock and price, edit it, try an invalid value, and confirm the saved values, the error messages, and a refreshed "last updated" time.
+
+**Acceptance Scenarios**:
+
+1. **Given** a logged-in staff member of a registered pharmacy, **When** they choose a catalog product and save a whole-number stock (zero or more) and a positive price, **Then** the listing is saved, the save is confirmed, and its last-updated time is now.
+2. **Given** an existing listing, **When** staff change its stock or price and save, **Then** the new values replace the old ones and the last-updated time moves to now.
+3. **Given** a stock that is negative, fractional or not a number, or a price that is zero, negative, not a number, or has more decimal places than prices allow, **When** staff save, **Then** nothing is saved and the message says which value is invalid and why.
+4. **Given** a product that is not in the catalog, **When** staff try to list it, **Then** it is refused.
+5. **Given** a request that refers to another pharmacy's listing, **When** staff submit it, **Then** it is denied and that listing is unchanged.
+6. **Given** a successful manual save, **When** the dashboard is viewed, **Then** that save is the last successful update (see User Story 4).
+
+---
+
+### User Story 2 - Upload a CSV from the pharmacy's own system (Priority: P1)
+
+A manager who already uses an inventory system exports a CSV file in Pharmafind's standard format and uploads it. If the file as a whole is not in the standard format, it is rejected and nothing changes. If it conforms, each row is checked: valid rows are saved, invalid rows are rejected, and the manager sees a summary of how many rows were accepted and rejected, and why each rejected row failed.
+
+**Why this priority**: It lets pharmacies with existing systems update many products at once without re-keying, which is the main pain point for the supply side.
+
+**Independent Test**: Upload a conforming file with some bad rows and confirm the valid rows are saved, the bad ones are rejected with reasons, and the summary counts are right. Upload a non-conforming file and confirm nothing changed.
+
+**Acceptance Scenarios**:
+
+1. **Given** a file in the standard format with only valid rows, **When** staff upload it, **Then** all rows are saved and the summary shows all accepted and none rejected.
+2. **Given** a conforming file with some invalid rows (non-positive or malformed price, stock not a whole number or negative, unknown catalog ID, missing required field, duplicate product in the file), **When** staff upload it, **Then** the valid rows are saved, each invalid row is rejected and never corrected, and the summary lists the accepted and rejected counts and a reason per rejected row.
+3. **Given** a file that is not in the standard format (unreadable, wrong or missing columns, unsupported type, over the size or row limit, or empty), **When** staff upload it, **Then** the whole file is rejected, nothing is saved, and the manager is told why.
+4. **Given** a conforming file with only invalid rows, **When** staff upload it, **Then** nothing is saved and the summary shows all rows rejected.
+5. **Given** a file that identifies a different pharmacy than the logged-in one, **When** staff upload it, **Then** the whole file is rejected and nothing changes for either pharmacy.
+6. **Given** products the pharmacy lists that are not in the uploaded file, **When** the import finishes, **Then** those listings are unchanged.
+7. **Given** an import that saved at least one row, **When** the import finishes, **Then** a copy of the file and the import summary are kept, and the last successful update time moves to now.
+
+---
+
+### User Story 3 - Connect and test an automatic POS feed (Priority: P2)
+
+A manager whose point-of-sale system supports it connects an automatic feed by giving the feed address and how often to pull. The system tests the connection first. If it works, the feed is enabled and pulls on schedule without anyone clicking anything, and the data goes through exactly the same checks as a CSV upload. If the test fails, the feed is not enabled and the manager gets a clear error.
+
+**Why this priority**: It removes the manual effort entirely for compatible systems, but Stories 1 and 2 already deliver a working listing without it.
+
+**Independent Test**: Connect a (simulated) feed that works and confirm it is enabled and a scheduled pull updates listings. Connect one that fails and confirm it is not enabled and an error is shown.
+
+**Acceptance Scenarios**:
+
+1. **Given** a staff member of a registered pharmacy, **When** they enter a feed address and a pull interval within the allowed range, **Then** the system tests the connection before anything is saved as enabled.
+2. **Given** a connection test that works, **When** the test finishes, **Then** the feed is enabled and scheduled, and the manager sees that it is connected.
+3. **Given** a connection test that fails, **When** the test finishes, **Then** the feed is not enabled and the manager sees a clear error and can correct the settings.
+4. **Given** an enabled feed that is due, **When** the scheduled pull runs and returns conforming data, **Then** the rows are checked and saved by the same rules as a CSV upload and the last successful update time moves to now, with no manager action.
+5. **Given** an enabled feed whose pull fails or returns non-conforming data, **When** the scheduled pull runs, **Then** nothing is overwritten, the failure is recorded, and the dashboard shows that the latest feed attempt failed.
+6. **Given** an enabled feed, **When** staff disable it or change its settings, **Then** scheduled pulls stop or use the new settings (and a changed feed is tested again before being enabled).
+7. **Given** staff of another pharmacy, **When** they try to view or change this pharmacy's feed settings, **Then** access is denied.
+
+---
+
+### User Story 4 - See when data was last updated and how it looks to searchers (Priority: P1)
+
+A manager opens a dashboard showing when her data was last successfully updated, from which source, and whether it is fresh or older than 24 hours (with a warning if so). She can also preview her listing exactly as consumers see it: stock status, price, presentation, last-updated time and verified status.
+
+**Why this priority**: It lets the manager trust and check her listing, and gives her the information needed to spot problems early.
+
+**Independent Test**: Make a manual save, confirm the dashboard shows it as the last update; leave the data older than 24 hours (in a test) and confirm the warning; open the preview and confirm it matches what a consumer search shows.
+
+**Acceptance Scenarios**:
+
+1. **Given** a pharmacy with a recent successful update, **When** staff open the dashboard, **Then** they see the time and source (manual, CSV or automatic feed) of the last successful update and a status showing the data is fresh.
+2. **Given** a pharmacy whose last successful update is more than 24 hours old, **When** staff open the dashboard, **Then** the last update time is shown with a warning that the data is out of date.
+3. **Given** an import that was rejected entirely, or saved no rows, or a feed pull that failed, **When** staff open the dashboard, **Then** the last successful update time is unchanged.
+4. **Given** a pharmacy with listings, **When** staff open the preview, **Then** they see each listing as a consumer would, including stock status, price, presentation, last-updated time, and whether the pharmacy is verified.
+5. **Given** a pharmacy that is not verified, **When** staff open the preview, **Then** it says clearly that the listing is not visible to consumers yet and why.
+6. **Given** the dashboard of an enabled automatic feed, **When** staff look at it, **Then** they see whether the latest feed attempt succeeded or failed.
+7. **Given** staff of another pharmacy, **When** they try to open this pharmacy's dashboard or preview, **Then** access is denied.
+
+---
+
+### User Story 5 - Be emailed once when data goes stale (Priority: P2)
+
+When a verified pharmacy's data becomes more than 24 hours old, its staff receive one email telling them so. They are not emailed again for the same stale period. If the email cannot be sent, it is retried until it goes through.
+
+**Why this priority**: It lets managers catch a broken feed or a forgotten update without checking the dashboard, but the dashboard warning already covers the basics.
+
+**Independent Test**: Let a verified pharmacy's data pass 24 hours without an update (in a test) and confirm exactly one email is sent. Repeat checks and confirm no second email. Make the email service fail once and confirm it is retried and delivered. Update the data and let it go stale again to confirm a new alert.
+
+**Acceptance Scenarios**:
+
+1. **Given** a verified pharmacy whose last successful update becomes more than 24 hours old, **When** the next check runs, **Then** one email is sent to the pharmacy's staff account saying the data is out of date and when it was last updated.
+2. **Given** an alert already sent for the current stale period, **When** later checks run while the data is still stale, **Then** no further alert is sent.
+3. **Given** a pharmacy whose data was stale and then updated successfully, **When** the data later becomes more than 24 hours old again, **Then** a new alert is sent.
+4. **Given** the email service fails when sending an alert, **When** the failure happens, **Then** the alert is kept as pending and retried at regular intervals until delivered.
+5. **Given** a pending alert retry, **When** the pharmacy's data is updated before the retry succeeds, **Then** the pending alert is cancelled.
+6. **Given** a pharmacy that is not verified, **When** its data is more than 24 hours old, **Then** no stale alert is sent.
+7. **Given** several pharmacies are stale at once, **When** the check runs, **Then** each pharmacy's staff receive only an alert about their own pharmacy.
+
+---
+
+### Edge Cases
+
+- A CSV upload and a feed pull for the same pharmacy run at the same time: both complete, and for any product that appears in both, the later saved value stands.
+- A very large file: a file over the size or row limit is rejected entirely with a message stating the limit.
+- A price with more decimal places than allowed (for example 3.999): the row is rejected, not rounded.
+- A price or stock that looks valid but has stray characters, thousands separators, or a currency symbol: the row is rejected with a reason.
+- The same catalog product appears twice in one file: both rows are rejected as ambiguous, and neither is saved.
+- A manual save and an import occur at nearly the same moment on the same product: the later one stands and neither leaves a corrupted value.
+- The feed address stops responding after being enabled: the failure is recorded, existing listings are kept, and the stale rules apply as time passes.
+- The drug catalog's reference data is unavailable when a row is checked: the catalog data already held is used. If a row's catalog ID cannot be checked at all, that row is rejected with a reason rather than saved unchecked.
+- The email service is down for a long time: the alert stays pending and is retried, and is dropped once the pharmacy's data is updated.
+- A pharmacy that has never had any data update: see Assumptions for when its 24 hours start.
+- A pharmacy goes from verified back to pending or rejected: its listings and dashboard stay available to its staff, consumers stop seeing it, and stale alerts stop while it is not verified.
+- Staff submit an empty manual save (no changes): it is accepted without error and does not count as an update.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Manual entry**
+
+- **FR-001**: Staff of a registered pharmacy MUST be able to add a listing for a product in the Pharmafind catalog, and edit the stock and price of any of their pharmacy's existing listings.
+- **FR-002**: The system MUST validate every manual save: stock a whole number of zero or more, price a number greater than zero with no more decimal places than the allowed price format, and the product present in the catalog. An invalid save MUST be refused with a message identifying the invalid value.
+- **FR-003**: A successful manual save MUST be confirmed to the user and MUST count as a successful update.
+
+**CSV import**
+
+- **FR-004**: Staff MUST be able to upload a CSV file in Pharmafind's standard format to update their own pharmacy's listings.
+- **FR-005**: A file that is not in the standard format (unreadable, unsupported type, missing or wrong columns, empty, or over the size or row limit) MUST be rejected entirely, with nothing saved and a message explaining why.
+- **FR-006**: In a conforming file, each row MUST be checked for: a catalog ID that exists, a stock that is a whole number of zero or more, a price greater than zero with no more decimal places than allowed, all required fields present, and the catalog ID not repeated in the same file.
+- **FR-007**: Valid rows MUST be saved and invalid rows MUST be rejected without being altered or corrected. A file with no valid rows MUST save nothing.
+- **FR-008**: After each import the system MUST show the manager a summary: rows accepted, rows rejected, and the reason for each rejected row.
+- **FR-009**: The system MUST keep a copy of each imported file and its summary for the pharmacy (retention to be finalized in planning).
+- **FR-010**: Products the pharmacy lists that are absent from the file MUST NOT be changed or removed.
+- **FR-011**: A file that identifies a pharmacy other than the logged-in staff member's pharmacy MUST be rejected entirely.
+
+**Automatic POS feed**
+
+- **FR-012**: Staff MUST be able to connect an automatic feed for their own pharmacy by entering the feed address and a pull interval within the allowed range.
+- **FR-013**: The system MUST test the connection before enabling the feed, and MUST enable and schedule it only if the test succeeds. A failed test MUST leave the feed disabled and show a clear error.
+- **FR-014**: An enabled feed MUST be pulled automatically on its interval with no manager action, and pulled data MUST pass through the same file-conformance and row checks, saving, and summary as a CSV upload.
+- **FR-015**: A failed pull, or a pull returning non-conforming data, MUST NOT change existing listings, MUST be recorded, and MUST be shown on the dashboard as a failed attempt.
+- **FR-016**: Staff MUST be able to disable their feed and change its settings; changed settings MUST be tested again before the feed is enabled with them.
+- **FR-017**: The system MUST support many pharmacies each having their own feed settings, kept separate from one another.
+
+**Dashboard and preview**
+
+- **FR-018**: Staff MUST be able to view a dashboard showing the time and source (manual, CSV, or automatic feed) of their pharmacy's last successful update, and whether it is fresh or more than 24 hours old, with a visible warning when it is older.
+- **FR-019**: The "last successful update" MUST be the most recent of: a manual save that changed data, an import that saved at least one row, or a feed pull that saved at least one row. Rejected files, imports with no saved rows, failed pulls, and no-change saves MUST NOT count.
+- **FR-020**: For an enabled feed the dashboard MUST show whether the latest feed attempt succeeded or failed.
+- **FR-021**: Staff MUST be able to preview their pharmacy's listings as consumers see them (stock status, price, presentation, last-updated time, verified status), and for a pharmacy that is not verified the preview MUST state that consumers cannot see it yet.
+
+**Stale-data alerts**
+
+- **FR-022**: When a verified pharmacy's last successful update becomes more than 24 hours old, the system MUST send one email to the pharmacy's staff account stating that the data is out of date and when it was last updated.
+- **FR-023**: The system MUST NOT send a second alert for the same stale period. A new alert MUST be possible only after the pharmacy has had a successful update and then become stale again.
+- **FR-024**: If an alert email cannot be sent, the system MUST keep it as pending and retry at regular intervals until it is delivered, and MUST cancel the retry if the pharmacy's data is updated first.
+- **FR-025**: Alerts MUST NOT be sent for pharmacies that are not verified, and each alert MUST go only to the staff of the pharmacy it concerns.
+
+**Access, isolation and exactness**
+
+- **FR-026**: Every manual save, import, feed setting, dashboard view and preview MUST be limited to the pharmacy linked to the logged-in staff account, determined from the login session and never from a value supplied by the client. Other pharmacies' data MUST be indistinguishable from nonexistent data.
+- **FR-027**: Anonymous users and consumers MUST be denied all of these functions; administrators are not granted staff data-editing functions by this feature.
+- **FR-028**: Prices MUST be stored, shown and compared exactly as entered, with no rounding, truncation or loss of precision at any step.
+- **FR-029**: A pharmacy MUST be able to manage its listings, feed and dashboard while its status is pending, verified, or rejected. Only verified pharmacies' listings are visible to consumers (as defined by the accounts and verification feature).
+
+### Key Entities *(include if feature involves data)*
+
+- **Listing**: A pharmacy's offer of one catalog product. Pharmacy, catalog product, stock (whole number, zero or more), price, last-updated time.
+- **Catalog Product**: A product in the Pharmafind catalog, identified by its catalog ID, with its general information and presentation. Read-only to this feature.
+- **Import**: One CSV upload or one feed pull. Pharmacy, source, time, outcome (rejected entirely, accepted with some rows rejected, accepted fully), rows accepted, rows rejected with reasons, stored file copy.
+- **Sync Record**: The record of an update used by the dashboard and alerts. Pharmacy, source (manual, CSV, feed), time, whether it counts as a successful update.
+- **Feed Settings**: A pharmacy's automatic feed configuration. Feed address, pull interval, enabled or disabled, result of the latest connection test, result of the latest pull.
+- **Stale Alert**: An email about out-of-date data. Pharmacy, stale period it belongs to, status (pending, sent), number of attempts.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: A manager can add or change one product's stock and price in under 1 minute.
+- **SC-002**: A manager can upload a conforming file of 1,000 rows and see the result summary within 1 minute.
+- **SC-003**: In 100% of tested non-conforming files, nothing is saved; in 100% of tested conforming files, exactly the valid rows are saved and the accepted and rejected counts in the summary match.
+- **SC-004**: A manager can connect and test an automatic feed in under 5 minutes, and sees a clear result (enabled or error) every time.
+- **SC-005**: 100% of tested prices are saved and displayed exactly as entered, including values such as 0.10 and 19.99, with no rounding.
+- **SC-006**: A manager can see the last successful update and the public preview in under 30 seconds after logging in.
+- **SC-007**: In tests where data goes stale, exactly one alert email is sent per stale period, and it arrives within 30 minutes of the 24-hour mark.
+- **SC-008**: In tests where the email service fails, 100% of alerts are delivered once the service recovers, and none are sent after the pharmacy has updated its data.
+- **SC-009**: In 100% of tested cross-pharmacy attempts (manual save, upload, feed settings, dashboard, preview), the attempt is denied and the target data is unchanged.
+- **SC-010**: When a feed or the email service is unavailable, 100% of affected users still see a clear message and keep their last good data rather than an error page or lost listings.
+
+## Assumptions
+
+- This feature depends on accounts and verification: staff are logged in, linked to one pharmacy, and the pharmacy has a verification status.
+- The standard format has a header row and one row per product with at least: Pharmafind catalog ID, stock, and price. It may carry a pharmacy identifier; if present it must match. Exact columns are for planning and for the format documentation.
+- All prices are in a single currency with up to two decimal places. Stock is a whole number of zero or more, and zero means out of stock.
+- File limits (for example 5 MB and 10,000 rows), the allowed feed interval range (for example 15 minutes to 24 hours), and retention of stored file copies are for planning to finalize.
+- Pharmacies' feeds already use the standard format and catalog IDs. Non-conforming feeds are rejected, not translated.
+- Staff can add listings only for products already in the Pharmafind catalog. Adding new catalog products is out of scope.
+- Removing a listing is done by setting its stock to zero in this release. A separate delete is out of scope.
+- The 24-hour window for a pharmacy that has never had a successful update starts when the pharmacy is first verified.
+- The stale check runs regularly (for example every 15 minutes) so an alert is sent within a short time of the 24-hour mark.
+- Failed alert emails are retried about every 5 minutes.
+- Staff are emailed at their account email address. In-app notifications, SMS and multiple recipients are out of scope.
+- How consumer search shows or labels stale data is another feature. This feature only supplies the last-updated time.
+- The reference drug catalog and its refresh are managed elsewhere; this feature only reads from it.
+- The initial release covers a single city or region, as set out in the baseline requirements.
+- External systems (the POS feed, the email service) are accessed through replaceable adapters that fail gracefully, per the project constitution.
+
+## Baseline Deviations
+
+| Baseline source | Baseline says | This spec says | Reason | Revisit |
+|---|---|---|---|---|
+| docs/baseline/sequence_diagrams/seq_diagram2_p1.mmd (Option 1, manual entry) | A manual save updates the listing's last-updated time but writes no sync log, and the stale check reads only the sync log | A manual save counts as a successful update for the dashboard and the stale check (FR-003, FR-019) | Requested for this feature, so a manager who updates by hand is not wrongly told her data is stale | Planning: manual saves must also be recorded as updates for the stale check |
+| docs/baseline/sequence_diagrams/seq_diagram2_p2.mmd (Part 3, stale-sync job) | The job sends an alert for every pharmacy older than 24 hours each time it runs | One alert per stale period, not repeated while the data stays stale (FR-022, FR-023) | Requested for this feature, to avoid repeated emails for the same problem | Planning: the alert needs a record of the last alert sent |
+| docs/baseline/sequence_diagrams/seq_diagram2_p1.mmd (import) | A sync log records "success" for any import that gets as far as saving | A file rejected entirely or with no valid rows does not count as a successful update (FR-019) | Keeps the dashboard honest: the time shown is when data last really changed | None |
