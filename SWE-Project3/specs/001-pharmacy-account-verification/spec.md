@@ -171,7 +171,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 **Visibility and isolation**
 
 - **FR-023**: Consumer search results MUST include only pharmacies with status "verified", and MUST mark each with a "verified pharmacy" badge.
-- **FR-024**: Pharmacies with status "pending" or "rejected" MUST NOT appear in any consumer-facing result, and this MUST take effect immediately when status changes.
+- **FR-024**: Pharmacies with status "pending" or "rejected" MUST NOT appear in any consumer-facing result, and this MUST take effect within 1 to 2 minutes when status changes.
 - **FR-025**: Every read or change of pharmacy-owned data by staff MUST be limited to the pharmacy linked to the logged-in account, determined from the login session and not from any value supplied by the client; other pharmacies' data MUST be indistinguishable from nonexistent data.
 - **FR-026**: The system MUST deny, with an appropriate message, every request made by a role that lacks permission for it, including anonymous users reaching pharmacy functions and staff reaching administrator functions.
 - **FR-027**: Stored license documents MUST be viewable only by administrators and by the staff of the owning pharmacy.
@@ -202,7 +202,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **SC-005**: In 100% of tested cases, no pharmacy with status pending or rejected appears in consumer search results, and every verified pharmacy shown carries the verified badge.
 - **SC-006**: In 100% of tested cross-pharmacy attempts (view, edit, resubmit, or document access by a staff member of another pharmacy), the attempt is denied and the target data is unchanged.
 - **SC-007**: In 100% of tested role-violation attempts (anonymous or staff reaching administrator functions, anonymous reaching staff functions), access is denied.
-- **SC-008**: A status change made by an administrator is reflected in the manager's view and in consumer search visibility within 1 minute.
+- **SC-008**: A status change made by an administrator is reflected in the manager's view and in consumer search visibility within 1 to 2 minutes.
 - **SC-009**: When the licensing registry or the email service is unavailable, 100% of affected users still reach a clear message and a usable next step (manual decision or retry) rather than an error page.
 
 ## Assumptions
