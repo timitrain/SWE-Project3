@@ -137,7 +137,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - The same catalog product appears twice in one file: both rows are rejected as ambiguous, and neither is saved.
 - A manual save and an import occur at nearly the same moment on the same product: the later one stands and neither leaves a corrupted value.
 - The feed address stops responding after being enabled: the failure is recorded, existing listings are kept, and the stale rules apply as time passes.
-- The external drug reference is unavailable: rows and manual saves are still checked against the catalog Pharmafind already holds; the catalog refresh is retried later.
+- The external drug reference is unavailable: rows are still checked against the catalog Pharmafind already holds; the catalog refresh is retried later (constitution Principle IV).
 - A row or manual save refers to a discontinued product: it is rejected with a reason.
 - A product is discontinued while a pharmacy still lists it: the listing stays visible to the pharmacy's staff with a "discontinued" notice and is hidden from consumers.
 - The email service is down for a long time: the alert stays pending and is retried, and is dropped once the pharmacy's data is updated.
@@ -246,6 +246,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - The stale check runs regularly (for example every 15 minutes) so an alert is sent within a short time of the 24-hour mark.
 - Failed alert emails are retried about every 5 minutes.
 - Staff are emailed at their account email address. In-app notifications, SMS and multiple recipients are out of scope.
+- Each catalog product is one exact presentation (dosage form, strength and pack size). A listing never changes or overrides the product's presentation; a different pack size is a different catalog product.
 - How consumer search shows or labels stale data is another feature. This feature only supplies the last-updated time.
 - The product catalog and its nightly refresh from the drug reference are owned by this feature (User Story 6). Consumer search reads product data from this catalog.
 - Each catalog product is one exact presentation (dosage form, strength and pack size). A different pack size or strength is a different catalog product.
