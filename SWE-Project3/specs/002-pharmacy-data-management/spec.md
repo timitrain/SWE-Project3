@@ -109,6 +109,25 @@ When a verified pharmacy's data becomes more than 24 hours old, its staff receiv
 
 ---
 
+### User Story 6 - Catalog is loaded from the drug reference and kept current (Priority: P1)
+
+Pharmafind keeps its own product catalog, loaded from the external drug reference and refreshed automatically every night. Each catalog product is one exact presentation with its brand and generic names, dosage form, strength, pack size, prescription-only status and general information. Staff can search and browse the catalog (read-only) to find the products and catalog IDs they need for manual entry and CSV files, but cannot add or change catalog products.
+
+**Why this priority**: Manual entry, CSV import and the automatic feed all check products against the catalog, and consumer search shows its presentation and prescription-only data. No other story in this feature works without it.
+
+**Independent Test**: With a simulated drug reference, run the refresh and confirm products appear in the catalog with all fields. Change a product in the reference, refresh, and confirm the change. Make the reference unavailable, refresh, and confirm the existing catalog is unchanged and a retry is scheduled. As staff, search the catalog by name and find a product's catalog ID.
+
+**Acceptance Scenarios**:
+
+1. **Given** the drug reference is available, **When** the nightly refresh runs, **Then** new products are added, changed products are updated, and each product shows its catalog ID, brand name, generic name, dosage form, strength, pack size, prescription-only status and general information.
+2. **Given** the drug reference is unavailable or returns invalid data, **When** the refresh runs, **Then** the catalog already held is kept unchanged, the failure is recorded, and the refresh is retried later.
+3. **Given** a product that no longer appears in the drug reference, **When** the refresh runs, **Then** the product is marked discontinued rather than deleted.
+4. **Given** a logged-in staff member, **When** they search the catalog by brand or generic name, **Then** they see matching products with their catalog ID and full presentation, and cannot edit them.
+5. **Given** a product's prescription-only status or presentation changes in the reference, **When** the refresh completes, **Then** the catalog shows the new values, and listings of that product show them too without any staff action.
+6. **Given** a visitor who is not logged in, **When** they try to browse the catalog through the pharmacy portal, **Then** they are asked to log in.
+
+---
+
 ### Edge Cases
 
 - A CSV upload and a feed pull for the same pharmacy run at the same time: both complete, and for any product that appears in both, the later saved value stands.
@@ -118,7 +137,9 @@ When a verified pharmacy's data becomes more than 24 hours old, its staff receiv
 - The same catalog product appears twice in one file: both rows are rejected as ambiguous, and neither is saved.
 - A manual save and an import occur at nearly the same moment on the same product: the later one stands and neither leaves a corrupted value.
 - The feed address stops responding after being enabled: the failure is recorded, existing listings are kept, and the stale rules apply as time passes.
-- The drug catalog's reference data is unavailable when a row is checked: the catalog data already held is used. If a row's catalog ID cannot be checked at all, that row is rejected with a reason rather than saved unchecked.
+- The external drug reference is unavailable: rows and manual saves are still checked against the catalog Pharmafind already holds; the catalog refresh is retried later.
+- A row or manual save refers to a discontinued product: it is rejected with a reason.
+- A product is discontinued while a pharmacy still lists it: the listing stays visible to the pharmacy's staff with a "discontinued" notice and is hidden from consumers.
 - The email service is down for a long time: the alert stays pending and is retried, and is dropped once the pharmacy's data is updated.
 - A pharmacy that has never had any data update: see Assumptions for when its 24 hours start.
 - A pharmacy goes from verified back to pending or rejected: its listings and dashboard stay available to its staff, consumers stop seeing it, and stale alerts stop while it is not verified.
@@ -131,14 +152,14 @@ When a verified pharmacy's data becomes more than 24 hours old, its staff receiv
 **Manual entry**
 
 - **FR-001**: Staff of a registered pharmacy MUST be able to add a listing for a product in the Pharmafind catalog, and edit the stock and price of any of their pharmacy's existing listings.
-- **FR-002**: The system MUST validate every manual save: stock a whole number of zero or more, price a number greater than zero with no more decimal places than the allowed price format, and the product present in the catalog. An invalid save MUST be refused with a message identifying the invalid value.
+- **FR-002**: The system MUST validate every manual save: stock a whole number of zero or more, price a number greater than zero with no more decimal places than the allowed price format, and the product present in the catalog and not discontinued. An invalid save MUST be refused with a message identifying the invalid value.
 - **FR-003**: A successful manual save MUST be confirmed to the user and MUST count as a successful update.
 
 **CSV import**
 
 - **FR-004**: Staff MUST be able to upload a CSV file in Pharmafind's standard format to update their own pharmacy's listings.
 - **FR-005**: A file that is not in the standard format (unreadable, unsupported type, missing or wrong columns, empty, or over the size or row limit) MUST be rejected entirely, with nothing saved and a message explaining why.
-- **FR-006**: In a conforming file, each row MUST be checked for: a catalog ID that exists, a stock that is a whole number of zero or more, a price greater than zero with no more decimal places than allowed, all required fields present, and the catalog ID not repeated in the same file.
+- **FR-006**: In a conforming file, each row MUST be checked for: a catalog ID that exists and is not discontinued, a stock that is a whole number of zero or more, a price greater than zero with no more decimal places than allowed, all required fields present, and the catalog ID not repeated in the same file.
 - **FR-007**: Valid rows MUST be saved and invalid rows MUST be rejected without being altered or corrected. A file with no valid rows MUST save nothing.
 - **FR-008**: After each import the system MUST show the manager a summary: rows accepted, rows rejected, and the reason for each rejected row.
 - **FR-009**: The system MUST keep a copy of each imported file and its summary for the pharmacy (retention to be finalized in planning).
@@ -175,10 +196,20 @@ When a verified pharmacy's data becomes more than 24 hours old, its staff receiv
 - **FR-028**: Prices MUST be stored, shown and compared exactly as entered, with no rounding, truncation or loss of precision at any step.
 - **FR-029**: A pharmacy MUST be able to manage its listings, feed and dashboard while its status is pending, verified, or rejected. Only verified pharmacies' listings are visible to consumers (as defined by the accounts and verification feature).
 
+**Product catalog**
+
+- **FR-030**: The system MUST keep its own product catalog loaded from the external drug reference. Each catalog product MUST be one exact presentation with: catalog ID, brand name, generic name, dosage form, strength, pack size, prescription-only status, and general information.
+- **FR-031**: The catalog MUST be refreshed automatically every night, adding new products and updating changed ones, without anyone clicking anything.
+- **FR-032**: If the drug reference is unavailable or returns invalid data, the existing catalog MUST be kept unchanged, the failure MUST be recorded, and the refresh MUST be retried later. A failed or partial refresh MUST NOT remove or corrupt existing catalog products.
+- **FR-033**: Logged-in staff MUST be able to search the catalog by brand or generic name and see each product's catalog ID and full presentation. Staff MUST NOT be able to add, change or remove catalog products.
+- **FR-034**: A product that no longer appears in the drug reference MUST be marked discontinued, not deleted. New listings and updates for a discontinued product MUST be rejected; existing listings of it MUST be hidden from consumers and shown to staff with a "discontinued" notice.
+- **FR-035**: A listing MUST always show its catalog product's current presentation and prescription-only status; a listing MUST NOT override them.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Listing**: A pharmacy's offer of one catalog product. Pharmacy, catalog product, stock (whole number, zero or more), price, last-updated time.
-- **Catalog Product**: A product in the Pharmafind catalog, identified by its catalog ID, with its general information and presentation. Read-only to this feature.
+- **Catalog Product**: One exact presentation in the Pharmafind catalog, loaded from the drug reference. Catalog ID, brand name, generic name, dosage form, strength, pack size, prescription-only status, general information, status (active or discontinued), last refreshed time. Read-only to staff.
+- **Catalog Refresh**: One run of the nightly catalog update. Time, outcome (succeeded or failed), products added, updated and discontinued.
 - **Import**: One CSV upload or one feed pull. Pharmacy, source, time, outcome (rejected entirely, accepted with some rows rejected, accepted fully), rows accepted, rows rejected with reasons, stored file copy.
 - **Sync Record**: The record of an update used by the dashboard and alerts. Pharmacy, source (manual, CSV, feed), time, whether it counts as a successful update.
 - **Feed Settings**: A pharmacy's automatic feed configuration. Feed address, pull interval, enabled or disabled, result of the latest connection test, result of the latest pull.
@@ -198,6 +229,9 @@ When a verified pharmacy's data becomes more than 24 hours old, its staff receiv
 - **SC-008**: In tests where the email service fails, 100% of alerts are delivered once the service recovers, and none are sent after the pharmacy has updated its data.
 - **SC-009**: In 100% of tested cross-pharmacy attempts (manual save, upload, feed settings, dashboard, preview), the attempt is denied and the target data is unchanged.
 - **SC-010**: When a feed or the email service is unavailable, 100% of affected users still see a clear message and keep their last good data rather than an error page or lost listings.
+- **SC-011**: After a successful nightly refresh, 100% of tested product changes in the drug reference (new, changed, removed) are reflected in the catalog, with removed products marked discontinued.
+- **SC-012**: When the drug reference is unavailable, 100% of manual saves and imports still validate against the existing catalog, and no catalog product is lost.
+- **SC-013**: Staff can find a product's catalog ID by searching the catalog in under 30 seconds.
 
 ## Assumptions
 
@@ -213,7 +247,9 @@ When a verified pharmacy's data becomes more than 24 hours old, its staff receiv
 - Failed alert emails are retried about every 5 minutes.
 - Staff are emailed at their account email address. In-app notifications, SMS and multiple recipients are out of scope.
 - How consumer search shows or labels stale data is another feature. This feature only supplies the last-updated time.
-- The reference drug catalog and its refresh are managed elsewhere; this feature only reads from it.
+- The product catalog and its nightly refresh from the drug reference are owned by this feature (User Story 6). Consumer search reads product data from this catalog.
+- Each catalog product is one exact presentation (dosage form, strength and pack size). A different pack size or strength is a different catalog product.
+- The time of the nightly refresh and the retry interval after a failed refresh are for planning.
 - The initial release covers a single city or region, as set out in the baseline requirements.
 - External systems (the POS feed, the email service) are accessed through replaceable adapters that fail gracefully, per the project constitution.
 
