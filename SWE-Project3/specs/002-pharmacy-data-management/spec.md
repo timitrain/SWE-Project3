@@ -16,12 +16,12 @@ A pharmacy manager (such as Patricia, at a small pharmacy) opens the listing edi
 
 **Why this priority**: This is the simplest way to get data into Pharmafind and the only option for pharmacies without an inventory system. It is the minimum viable data path.
 
-**Independent Test**: Log in as staff of a registered pharmacy, add a listing for a catalog product with a valid stock and price, edit it, try an invalid value, and confirm the saved values, the error messages, and a refreshed "last updated" time.
+**Independent Test**: Log in as staff of a registered pharmacy, add a listing for a catalog product with a valid stock and price, edit it, try an invalid value, and confirm the saved values, the error messages, and a refreshed pharmacy-level "last updated" time.
 
 **Acceptance Scenarios**:
 
-1. **Given** a logged-in staff member of a registered pharmacy, **When** they choose a catalog product and save a whole-number stock (zero or more) and a positive price, **Then** the listing is saved, the save is confirmed, and its last-updated time is now.
-2. **Given** an existing listing, **When** staff change its stock or price and save, **Then** the new values replace the old ones and the last-updated time moves to now.
+1. **Given** a logged-in staff member of a registered pharmacy, **When** they choose a catalog product and save a whole-number stock (zero or more) and a positive price, **Then** the listing is saved, the save is confirmed, and the pharmacy's last successful update time is now.
+2. **Given** an existing listing, **When** staff change its stock or price and save, **Then** the new values replace the old ones and the pharmacy's last successful update time is now.
 3. **Given** a stock that is negative, fractional or not a number, or a price that is zero, negative, not a number, or has more decimal places than prices allow, **When** staff save, **Then** nothing is saved and the message says which value is invalid and why.
 4. **Given** a product that is not in the catalog, **When** staff try to list it, **Then** it is refused.
 5. **Given** a request that refers to another pharmacy's listing, **When** staff submit it, **Then** it is denied and that listing is unchanged.
@@ -82,7 +82,7 @@ A manager opens a dashboard showing when her data was last successfully updated,
 1. **Given** a pharmacy with a recent successful update, **When** staff open the dashboard, **Then** they see the time and source (manual, CSV or automatic feed) of the last successful update and a status showing the data is fresh.
 2. **Given** a pharmacy whose last successful update is more than 24 hours old, **When** staff open the dashboard, **Then** the last update time is shown with a warning that the data is out of date.
 3. **Given** an import that was rejected entirely, or saved no rows, or a feed pull that failed, **When** staff open the dashboard, **Then** the last successful update time is unchanged.
-4. **Given** a pharmacy with listings, **When** staff open the preview, **Then** they see each listing as a consumer would, including stock status, price, presentation, last-updated time, and whether the pharmacy is verified.
+4. **Given** a pharmacy with listings, **When** staff open the preview, **Then** they see each listing as a consumer would, including stock status, price, presentation, the pharmacy's last successful update time (the same for every listing), and whether the pharmacy is verified.
 5. **Given** a pharmacy that is not verified, **When** staff open the preview, **Then** it says clearly that the listing is not visible to consumers yet and why.
 6. **Given** the dashboard of an enabled automatic feed, **When** staff look at it, **Then** they see whether the latest feed attempt succeeded or failed.
 7. **Given** staff of another pharmacy, **When** they try to open this pharmacy's dashboard or preview, **Then** access is denied.
@@ -144,6 +144,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - A pharmacy that has never had any data update: see Assumptions for when its 24 hours start.
 - A pharmacy goes from verified back to pending or rejected: its listings and dashboard stay available to its staff, consumers stop seeing it, and stale alerts stop while it is not verified.
 - Staff submit an empty manual save (no changes): it is accepted without error and does not count as an update.
+- A pharmacy updates only one of its products: the whole pharmacy counts as updated, and every one of its listings shows the new last-updated time.
 
 ## Requirements *(mandatory)*
 
@@ -179,8 +180,9 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 
 - **FR-018**: Staff MUST be able to view a dashboard showing the time and source (manual, CSV, or automatic feed) of their pharmacy's last successful update, and whether it is fresh or more than 24 hours old, with a visible warning when it is older.
 - **FR-019**: The "last successful update" MUST be the most recent of: a manual save that changed data, an import that saved at least one row, or a feed pull that saved at least one row. Rejected files, imports with no saved rows, failed pulls, and no-change saves MUST NOT count.
+- **FR-019a**: Freshness MUST be tracked for the pharmacy as a whole, not per product. The pharmacy's last successful update time (FR-019) MUST be the only "last updated" time shown for any of its listings, to staff and to consumers, and when it is more than 24 hours old every listing of that pharmacy MUST be treated as out of date. There MUST NOT be a separate per-listing stale status.
 - **FR-020**: For an enabled feed the dashboard MUST show whether the latest feed attempt succeeded or failed.
-- **FR-021**: Staff MUST be able to preview their pharmacy's listings as consumers see them (stock status, price, presentation, last-updated time, verified status), and for a pharmacy that is not verified the preview MUST state that consumers cannot see it yet.
+- **FR-021**: Staff MUST be able to preview their pharmacy's listings as consumers see them (stock status, price, presentation, the pharmacy's last successful update time (the same for every listing), verified status), and for a pharmacy that is not verified the preview MUST state that consumers cannot see it yet.
 
 **Stale-data alerts**
 
@@ -207,11 +209,11 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 
 ### Key Entities *(include if feature involves data)*
 
-- **Listing**: A pharmacy's offer of one catalog product. Pharmacy, catalog product, stock (whole number, zero or more), price, last-updated time.
+- **Listing**: A pharmacy's offer of one catalog product. Pharmacy, catalog product, stock (whole number, zero or more), price, time of last change (kept as a record only; not used for freshness).
 - **Catalog Product**: One exact presentation in the Pharmafind catalog, loaded from the drug reference. Catalog ID, brand name, generic name, dosage form, strength, pack size, prescription-only status, general information, status (active or discontinued), last refreshed time. Read-only to staff.
 - **Catalog Refresh**: One run of the nightly catalog update. Time, outcome (succeeded or failed), products added, updated and discontinued.
 - **Import**: One CSV upload or one feed pull. Pharmacy, source, time, outcome (rejected entirely, accepted with some rows rejected, accepted fully), rows accepted, rows rejected with reasons, stored file copy.
-- **Sync Record**: The record of an update used by the dashboard and alerts. Pharmacy, source (manual, CSV, feed), time, whether it counts as a successful update.
+- **Sync Record**: The record of an update used by the dashboard and alerts. Pharmacy, source (manual, CSV, feed), time, whether it counts as a successful update. The most recent record that counts gives the pharmacy's last successful update time, which is the freshness time for all its listings.
 - **Feed Settings**: A pharmacy's automatic feed configuration. Feed address, pull interval, enabled or disabled, result of the latest connection test, result of the latest pull.
 - **Stale Alert**: An email about out-of-date data. Pharmacy, stale period it belongs to, status (pending, sent), number of attempts.
 
@@ -247,7 +249,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - Failed alert emails are retried about every 5 minutes.
 - Staff are emailed at their account email address. In-app notifications, SMS and multiple recipients are out of scope.
 - Each catalog product is one exact presentation (dosage form, strength and pack size). A listing never changes or overrides the product's presentation; a different pack size is a different catalog product.
-- How consumer search shows or labels stale data is another feature. This feature only supplies the last-updated time.
+- This feature supplies one pharmacy-level last successful update time. Consumer search shows that time on every result from the pharmacy and labels all of them out of date when it is more than 24 hours old.
 - The product catalog and its nightly refresh from the drug reference are owned by this feature (User Story 6). Consumer search reads product data from this catalog.
 - Each catalog product is one exact presentation (dosage form, strength and pack size). A different pack size or strength is a different catalog product.
 - The time of the nightly refresh and the retry interval after a failed refresh are for planning.
@@ -261,3 +263,4 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 | docs/baseline/sequence_diagrams/seq_diagram2_p1.mmd (Option 1, manual entry) | A manual save updates the listing's last-updated time but writes no sync log, and the stale check reads only the sync log | A manual save counts as a successful update for the dashboard and the stale check (FR-003, FR-019) | Requested for this feature, so a manager who updates by hand is not wrongly told her data is stale | Planning: manual saves must also be recorded as updates for the stale check |
 | docs/baseline/sequence_diagrams/seq_diagram2_p2.mmd (Part 3, stale-sync job) | The job sends an alert for every pharmacy older than 24 hours each time it runs | One alert per stale period, not repeated while the data stays stale (FR-022, FR-023) | Requested for this feature, to avoid repeated emails for the same problem | Planning: the alert needs a record of the last alert sent |
 | docs/baseline/sequence_diagrams/seq_diagram2_p1.mmd (import) | A sync log records "success" for any import that gets as far as saving | A file rejected entirely or with no valid rows does not count as a successful update (FR-019) | Keeps the dashboard honest: the time shown is when data last really changed | None |
+| docs/baseline/sequence_diagrams/seq_diagram2_p1.mmd and seq_diagram1_p1.mmd (Listing `lastUpdated`); consumer 1-pager ("last updated" indicator per result) | Each listing keeps its own last-updated time, and search shows it per result | Freshness is one pharmacy-level time; every result shows the pharmacy's last update, and all its results are stale together after 24 hours (FR-019a) | Team decision: simpler for staff to understand and for consumers to read; a pharmacy is either up to date or not | None |

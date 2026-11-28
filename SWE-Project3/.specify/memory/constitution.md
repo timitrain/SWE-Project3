@@ -125,8 +125,9 @@ a trip to the presented pharmacy/pharmacies is worthwhile before leaving home. A
 Trustworthy trip information
 - Search results MUST show the exact presentation and dosage, never only a yes/no
   stock indicator.
-- Every result MUST show when it was last updated. Data older than 24 hours MUST be
-  labeled as likely out of date.
+- Every result MUST show when its pharmacy's data was last updated. Freshness is a single
+  time per pharmacy, set by its most recent successful update; when it is older than
+  24 hours, all of that pharmacy's results MUST be labeled as likely out of date.
 - Wheelchair accessibility MUST be shown when the data is available. Missing data
   MUST NOT be presented as either "accessible" or "not accessible".
 - Pharmacy name, stock status, price and presentation MUST be visible in the results
