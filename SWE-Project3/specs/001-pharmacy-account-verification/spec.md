@@ -43,6 +43,7 @@ A logged-in staff member registers their pharmacy by entering profile details, a
 2. **Given** an incomplete or invalid submission (missing required field, bad address, unsupported or oversized file, no document), **When** it is submitted, **Then** it is rejected with a clear message saying which items to fix, and nothing is saved.
 3. **Given** the accessibility question, **When** the staff member registers, **Then** they can choose only yes, no or unknown, and "unknown" is the default if they make no choice.
 4. **Given** a staff member who already has a pharmacy, **When** they try to register a second one, **Then** the attempt is refused.
+5. **Given** the address service is unavailable, **When** a staff member submits an otherwise valid registration, **Then** it is saved as "pending", the portal states that the address is still being confirmed, and no error page is shown.
 
 ---
 
@@ -63,6 +64,7 @@ An administrator opens a pending registration and sees the pharmacy's details, t
 5. **Given** a request that has already been decided, **When** an administrator tries to decide it again, **Then** the second decision is refused and the original result stands.
 6. **Given** a registry that is unreachable, **When** the administrator opens a request, **Then** they still see the details and document, are told the registry result is unavailable, and can still decide manually.
 7. **Given** a user who is not an administrator, **When** they try to open the review or decide a request, **Then** access is denied.
+8. **Given** a pending request whose location is "not yet confirmed", **When** an administrator opens it, **Then** they see that the location is unconfirmed, the approve action is unavailable with an explanation, and reject is still available.
 
 ---
 
@@ -127,6 +129,8 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - The licensing registry cannot be reached or finds no matching license: the request still reaches the administrator, who decides manually.
 - The license document is stored but the registration save fails (or the reverse): no half-registered pharmacy remains; the staff member can try again.
 - Staff change the address or license number of a verified pharmacy: see Assumptions (such changes are outside this feature's scope).
+- The pharmacy's address cannot be matched to a location (the address service answers but finds no match): the submission is refused with a request to correct the address, and nothing is saved.
+- The address service is unavailable or times out during registration: the registration is still saved as "pending" with its location marked "not yet confirmed"; the staff member is told verification may take longer; the system retries locating the address automatically.
 - A rejected pharmacy resubmits with the same document and no changes: the resubmission is allowed and goes back to pending.
 - The pharmacy's address cannot be understood: the submission is refused with a request to correct the address.
 
@@ -149,7 +153,9 @@ A staff member can view and change only the pharmacy tied to their own account. 
 **Pharmacy registration**
 
 - **FR-010**: A logged-in staff member without a pharmacy MUST be able to register one by providing: pharmacy name, contact details, street address, wheelchair accessibility (yes, no or unknown), and a license document, and at most one pharmacy MUST be linked to each staff account.
-- **FR-011**: The system MUST validate the submission before saving: all required fields present, address understandable, accessibility value one of yes, no or unknown, and the document in an accepted type and within the size limit.
+- **FR-011**: The system MUST validate the submission before saving: all required fields present, accessibility value one of yes, no or unknown, and the document in an accepted type and within the size limit.
+- **FR-011a**: The system MUST locate the pharmacy's address during registration and resubmission. If the address service finds no match, the submission MUST be refused with a request to correct the address. If the address service is unavailable, the submission MUST still be saved as "pending" with location status "not yet confirmed", and the system MUST retry locating it automatically until it succeeds or finds no match.
+- **FR-011b**: If a retry finds no match for the address, the pharmacy MUST stay "pending", the staff member MUST see a message asking them to correct the address, and correcting it MUST trigger a new attempt.
 - **FR-012**: A valid registration MUST be saved with status "pending", create a verification request, and store the license document together with it.
 - **FR-013**: A failed registration MUST NOT leave behind a partial pharmacy, request, or stored document.
 - **FR-014**: The system MUST show the staff member the current status after submission, stating that the listing is hidden until verified.
@@ -158,7 +164,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 
 - **FR-015**: Administrators MUST be able to list pending verification requests and open one to see the registration details, the licensing-registry result (license found, not found, or unavailable), and the uploaded license document.
 - **FR-016**: The system MUST check the license number against the licensing registry when an administrator opens a request; if the registry cannot be reached it MUST show "registry result unavailable" and still allow a manual decision.
-- **FR-017**: An administrator MUST be able to approve a pending request, setting the pharmacy to "verified", or reject it with a mandatory reason, setting the pharmacy to "rejected".
+- **FR-017**: An administrator MUST be able to approve a pending request, setting the pharmacy to "verified", or reject it with a mandatory reason, setting the pharmacy to "rejected". An administrator MUST NOT be able to approve a request while the pharmacy's location is "not yet confirmed"; rejecting MUST remain possible.
 - **FR-018**: The system MUST record each decision with the deciding administrator, the time, and (for rejections) the reason, and MUST refuse a second decision on an already-decided request.
 - **FR-019**: Only administrators MUST be able to view verification requests or record decisions.
 
@@ -186,7 +192,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **Staff Account**: A pharmacy-staff login. Email, password (stored protected), confirmation state, linked pharmacy (at most one), role.
 - **Administrator Account**: A pre-created login with the administrator role; cannot be created through public sign-up.
 - **Security Code**: A single-use, expiring code emailed to a user, with a purpose (confirm email or reset password) and use state.
-- **Pharmacy**: A registered pharmacy. Name, contact details, address and location, wheelchair accessibility (yes, no, unknown), verification status (pending, verified, rejected), latest rejection reason, owning staff account.
+- **Pharmacy**: A registered pharmacy. Name, contact details, address and location, location status (confirmed, not yet confirmed, no match), wheelchair accessibility (yes, no, unknown), verification status (pending, verified, rejected), latest rejection reason, owning staff account.
 - **Verification Request**: One submission for review. Linked pharmacy, submission time, license document, registry result, decision (approved or rejected), deciding administrator, decision time, reason.
 - **License Document**: The uploaded proof of license. File and file type, the owning request and pharmacy.
 - **Registry Result**: The outcome of checking the license number with the licensing registry: found, not found, or unavailable.
@@ -203,7 +209,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **SC-006**: In 100% of tested cross-pharmacy attempts (view, edit, resubmit, or document access by a staff member of another pharmacy), the attempt is denied and the target data is unchanged.
 - **SC-007**: In 100% of tested role-violation attempts (anonymous or staff reaching administrator functions, anonymous reaching staff functions), access is denied.
 - **SC-008**: A status change made by an administrator is reflected in the manager's view and in consumer search visibility within 1 to 2 minutes.
-- **SC-009**: When the licensing registry or the email service is unavailable, 100% of affected users still reach a clear message and a usable next step (manual decision or retry) rather than an error page.
+- **SC-009**: When the licensing registry, address service, or the email service is unavailable, 100% of affected users still reach a clear message and a usable next step (manual decision or retry) rather than an error page.
 
 ## Assumptions
 
@@ -212,6 +218,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - The licensing registry check is performed automatically when an administrator opens a request, using a license number the manager supplies in their registration details. The administrator makes the final decision either way.
 - Accepted license documents are common document or image types (for example PDF, JPG, PNG) up to a reasonable size limit (such as 10 MB), to be finalized in planning.
 - Security codes are valid for a short period (such as 15 minutes) and attempts are limited (such as 5 failures before a temporary block); exact values are for planning.
+- When the address service is unavailable, locating a pharmacy's address is retried automatically at a regular interval (such as every 15 minutes); exact timing is for planning.
 - Password strength follows common practice (minimum length and not trivially guessable); exact rules are for planning.
 - Notifying staff by email when their pharmacy is approved or rejected is desirable but not required; the status is visible in the portal.
 - Changing the address or license number of an already-verified pharmacy, deleting a pharmacy or account, and re-verification of verified pharmacies are out of scope for this release.
