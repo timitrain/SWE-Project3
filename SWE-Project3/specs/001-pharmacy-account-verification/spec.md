@@ -21,6 +21,7 @@
 ### Session 2026-11-29
 
 - Q: How should the spec handle constitution Principle VII, which requires an administrator to review a pharmacy's wheelchair-accessibility value before consumers see it, at registration and whenever it changes? → A: Amend this spec in a basic way (no accessibility-criteria text for the interface): the administrator reviews the accessibility value as part of the registration decision, and an accessibility-only change on a verified pharmacy is reviewed separately while the pharmacy stays visible with its last reviewed value.
+- Q: After planning, should this spec state accessibility criteria for its screens, as constitution Principle VII requires for every spec with a user interface? → A: Yes. The earlier choice to leave them out is reversed: FR-030 and SC-010 state WCAG 2.2 Level AA for all staff and administrator screens, matching what the plan already builds and tests.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -232,6 +233,10 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **FR-028**: If the email service fails, the system MUST tell the user the email could not be sent and MUST allow requesting it again without corrupting the account state.
 - **FR-029**: Decisions on a request MUST be applied in a way that survives two administrators acting at once: exactly one decision wins.
 
+**Accessibility of the pharmacy portal and admin console (constitution Principle VII)**
+
+- **FR-030**: Every staff and administrator screen in this feature (sign-up, email confirmation, login, password reset, registration, status and resubmission, profile and accessibility edits, request list, request review, decision and revocation) MUST meet WCAG 2.2 Level AA, including full keyboard use with visible focus. Verification status, location status, registry result and accessibility review state MUST be stated in text, never by colour, icon or position alone. Form errors MUST name the field at fault in text and be announced to screen readers. Security-code fields MUST allow pasting and autofill.
+
 ### Key Entities *(include if feature involves data)*
 
 - **Staff Account**: A pharmacy-staff login. Email, password (stored protected), confirmation state, linked pharmacy (at most one), role.
@@ -255,6 +260,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **SC-007**: In 100% of tested role-violation attempts (anonymous or staff reaching administrator functions, anonymous reaching staff functions), access is denied.
 - **SC-008**: A status change made by an administrator is reflected in the manager's view and in consumer search visibility within 1 to 2 minutes.
 - **SC-009**: When the licensing registry, address service, or the email service is unavailable, 100% of affected users still reach a clear message and a usable next step (manual decision or retry) rather than an error page.
+- **SC-010**: An automated accessibility check of every staff and administrator screen reports zero WCAG 2.2 Level AA violations, and a keyboard-only run and a manual screen-reader pass complete sign-up, registration, administrator decision and password reset without getting stuck.
 
 ## Assumptions
 

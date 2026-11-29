@@ -52,7 +52,7 @@ gives the decision, the rationale and the alternatives considered.
 ## R-08: Accessibility testing approach (Principle VII)
 
 - **Decision**: Every screen is built to WCAG 2.2 Level AA using native elements first (labels bound to inputs, fieldsets, real buttons and tables, headings in order, `aria-live` regions for status changes, focus moved to error summaries). Status is always text (for example "Verification status: Pending") and never colour, icon or position alone. Testing: (1) `@axe-core/playwright` runs on every page and state in the end-to-end suite and fails the build on any violation; (2) keyboard-only end-to-end flows for sign-up, registration, admin decision and password reset; (3) a manual checklist before sign-off covering a screen reader (NVDA or VoiceOver), 200 percent zoom and reflow at 320 px, and target size and focus visibility; (4) contrast is checked from the design tokens in a unit test. The accessibility-value review (FR-017c, FR-021b, FR-023a) is designed in the data model: consumers read only `accessibilityReviewed`.
-- **Rationale**: The constitution requires WCAG 2.2 AA on all interfaces and a stated test approach, even though spec 001 itself carries no criteria (Complexity Tracking).
+- **Rationale**: The constitution requires WCAG 2.2 AA on all interfaces and a stated test approach, and spec 001 states them in FR-030 and SC-010.
 - **Alternatives**: Axe only (misses keyboard and screen-reader problems); manual only (not repeatable).
 
 ## R-09: Test strategy and the Principle VI matrix
@@ -104,6 +104,6 @@ gives the decision, the rationale and the alternatives considered.
 
 ## R-16: Framework and tooling versions
 
-- **Decision**: Next.js 15.x with the App Router, React 19, TypeScript 5.x, Vitest, Playwright, Tailwind CSS, ESLint with the Next config. Versions are pinned (exact) in `package.json` and `package-lock.json` at scaffold time; if a newer Next.js major is the supported default on Vercel by then, move to it only if the layer rules and tests pass unchanged. Route handlers declare `export const runtime = 'nodejs'` and `dynamic = 'force-dynamic'` where needed.
+- **Decision**: Next.js 16.x (the Active LTS line; 15.x reached end of support on 21 Oct 2026) with the App Router, React 19, TypeScript 5.x, Node.js 24 LTS, Vitest, Playwright, Tailwind CSS, ESLint with the Next config. Versions are pinned (exact) in `package.json` and `package-lock.json` at scaffold time; later features stay on the same major unless the constitution's technology stack is amended. Route handlers declare `export const runtime = 'nodejs'` and `dynamic = 'force-dynamic'` where needed.
 - **Rationale**: Stable, Vercel-native, matches the team's mandate (TypeScript and Next.js).
 - **Alternatives**: Pages Router (legacy), a separate API server (more to deploy).

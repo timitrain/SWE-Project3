@@ -168,8 +168,16 @@ it must present product information precisely and never appear to give medical a
   values with more decimal places are rejected, never rounded. Prices are displayed with
   exactly 2 decimal places (for example $12.50). Distances are measured and shown in miles.
   These conventions apply to every feature.
-- **Technology stack**: Not fixed by this constitution. It is chosen in the implementation plan
-  and MUST satisfy the principles above.
+- **Technology stack**: Set by the first implementation plan
+  (`specs/001-pharmacy-account-verification/plan.md`) and shared by every feature: TypeScript
+  (strict) on Node.js 24 LTS; one Next.js 16.x (App Router) Progressive Web App serving the
+  consumer app, pharmacy portal and admin console, with REST route handlers as L2; `zod` for
+  input validation; `jose` signed sessions and Node `crypto` scrypt hashing (no auth framework);
+  Tailwind CSS; Vitest, Playwright and `@axe-core/playwright` for tests; `dependency-cruiser`
+  enforcing the layer rules. For this release all databases, file storage and external systems
+  are in-process mocks behind Pharmafind-owned ports. Plans for later features MUST reuse this
+  stack and plan 001's folder structure; changing it requires an amendment. The stack MUST
+  satisfy the principles above.
 - **Baseline documents**: The requirements and models under `docs/baseline/` are the starting
   reference. Features MUST NOT contradict them without an explicit, documented change.
 
@@ -199,4 +207,4 @@ conflicts with it, the constitution wins until it is formally amended.
   review. Unjustified deviations MUST be fixed before completion. Justified exceptions MUST be
   recorded in the plan with the reason and a rejected simpler alternative.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-28
+**Version**: 1.3.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-29

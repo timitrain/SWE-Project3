@@ -234,7 +234,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 
 **Accessibility of the pharmacy portal (constitution Principle VII)**
 
-- **FR-036**: Every screen in this feature (listing editor, CSV upload and summary, feed setup, dashboard, preview, catalog search) MUST be usable with a keyboard and a screen reader. Fresh, stale, processing, failed, accepted and rejected states MUST each be conveyed by text as well as by colour or icon, and error messages MUST name the field or row at fault in text.
+- **FR-036**: Every screen in this feature (listing editor, CSV upload and summary, feed setup, dashboard, preview, catalog search) MUST meet WCAG 2.2 Level AA, including full keyboard use with visible focus and use with a screen reader. Fresh, stale, processing, failed, accepted and rejected states MUST each be conveyed by text as well as by colour or icon, and error messages MUST name the field or row at fault in text.
 
 ### Key Entities *(include if feature involves data)*
 
