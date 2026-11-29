@@ -1,0 +1,495 @@
+openapi: 3.0.3
+info:
+  title: Pharmafind REST API (feature 001 - accounts, registration, verification)
+  version: 0.1.0
+  description: |
+    Layer 2 contract between the presentation layer (L1) and the entry-point API.
+    All calls use HTTPS and JSON, except document upload (multipart). Staff routes never take a
+    pharmacy ID: the pharmacy is derived from the session on the server. Cross-pharmacy attempts
+    return 404, indistinguishable from nonexistent data.
+    Standard error body: {"error": {"code": string, "message": string, "fields"?: {name: message}}}.
+    Every response carries X-Request-Id.
+servers:
+  - url: /api
+tags:
+  - name: auth
+  - name: pharmacy
+  - name: admin
+  - name: public
+  - name: jobs
+  - name: demo
+security:
+  - sessionCookie: []
+paths:
+  /auth/signup:
+    post:
+      tags: [auth]
+      security: []
+      summary: Create a staff account and email a confirmation code (FR-001, FR-002)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '201': { description: Code emailed (or unconfirmed account replaced), content: { application/json: { schema: { $ref: '#/components/schemas/CodeSent' } } } }
+        '409': { $ref: '#/components/responses/EmailTaken' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/EmailNotSent' }
+  /auth/confirm-email:
+    post:
+      tags: [auth]
+      security: []
+      summary: Confirm the email with the emailed code (FR-002, FR-005)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailCode' }
+      responses:
+        '200': { description: Account confirmed }
+        '400': { $ref: '#/components/responses/BadCode' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/resend-code:
+    post:
+      tags: [auth]
+      security: []
+      summary: Send a fresh code; older codes stop working (FR-005, FR-028)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, purpose]
+              properties:
+                email: { type: string, format: email }
+                purpose: { type: string, enum: [confirm_email, reset_password] }
+      responses:
+        '202': { description: Accepted (same response whether or not the email is known) }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '502': { $ref: '#/components/responses/EmailNotSent' }
+  /auth/login:
+    post:
+      tags: [auth]
+      security: []
+      summary: Log in (FR-003); one generic failure message
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Credentials' }
+      responses:
+        '200': { description: Session cookie set, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+        '401': { description: Invalid credentials or unconfirmed account (generic message) }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: End the session
+      responses:
+        '204': { description: Logged out }
+  /auth/session:
+    get:
+      tags: [auth]
+      security: []
+      summary: Current role (anonymous when not logged in)
+      responses:
+        '200': { description: Session, content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } } }
+  /auth/password-reset/request:
+    post:
+      tags: [auth]
+      security: []
+      summary: Email a reset code (FR-004); always 202
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202': { description: Accepted }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /auth/password-reset/confirm:
+    post:
+      tags: [auth]
+      security: []
+      summary: Set a new password with the code; old password and sessions stop working (FR-004)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, newPassword]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+                newPassword: { type: string, minLength: 10 }
+      responses:
+        '200': { description: Password changed }
+        '400': { $ref: '#/components/responses/BadCode' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+  /pharmacy:
+    get:
+      tags: [pharmacy]
+      summary: The caller's own pharmacy and status, or null (FR-014, FR-020). Staff only.
+      responses:
+        '200': { description: Own pharmacy view, content: { application/json: { schema: { $ref: '#/components/schemas/OwnPharmacyResponse' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [pharmacy]
+      summary: Register the caller's pharmacy with a license document (FR-010 to FR-013). Staff only.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/RegistrationForm' }
+      responses:
+        '201': { description: Saved as pending (location may be not yet confirmed), content: { application/json: { schema: { $ref: '#/components/schemas/OwnPharmacy' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: Caller already has a pharmacy }
+        '422': { description: Invalid input, address not found, or bad document; nothing saved, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    patch:
+      tags: [pharmacy]
+      summary: |
+        Edit contact details and/or accessibility of a verified pharmacy (FR-021a, FR-021b).
+        Contact changes require confirmWillHide=true and return the pharmacy to pending;
+        an accessibility-only change keeps it verified and creates a review request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfileEdit' }
+      responses:
+        '200': { description: Applied, content: { application/json: { schema: { $ref: '#/components/schemas/OwnPharmacy' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: No pharmacy for this account }
+        '409': { description: Warning not confirmed, or pharmacy is not verified }
+        '422': { description: Invalid input or attempt to change name, address or license number, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /pharmacy/resubmit:
+    post:
+      tags: [pharmacy]
+      summary: Correct details and/or upload a new license document for a rejected pharmacy (FR-021)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/RegistrationForm' }
+      responses:
+        '200': { description: Back to pending with a new request, content: { application/json: { schema: { $ref: '#/components/schemas/OwnPharmacy' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: No pharmacy for this account }
+        '409': { description: Pharmacy is not rejected }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /pharmacy/documents/{documentId}:
+    get:
+      tags: [pharmacy]
+      summary: Download the caller's own license document (FR-027). Others get 404.
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: File (attachment, nosniff) }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Not found or not the caller's }
+  /admin/requests:
+    get:
+      tags: [admin]
+      summary: List verification requests, pending first (FR-015). Admin only.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [pending, approved, rejected] } }
+        - { name: kind, in: query, schema: { type: string, enum: [registration, resubmission, profile_change, accessibility_change] } }
+      responses:
+        '200': { description: Requests, content: { application/json: { schema: { type: object, properties: { requests: { type: array, items: { $ref: '#/components/schemas/RequestSummary' } } } } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/requests/{requestId}:
+    get:
+      tags: [admin]
+      summary: |
+        Details, registry result and document link (FR-015, FR-016). Opening a request triggers the
+        license check; if the registry is unavailable the result is "unavailable" and the call still succeeds.
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Request package, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDetails' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Not found }
+  /admin/requests/{requestId}/document:
+    get:
+      tags: [admin]
+      summary: Download the license document (FR-027). Admin only.
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: File (attachment, nosniff) }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Not found }
+  /admin/requests/{requestId}/decision:
+    post:
+      tags: [admin]
+      summary: Approve or reject a pending request (FR-017, FR-017b, FR-017c, FR-018, FR-029)
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Decision' }
+      responses:
+        '200': { description: Decision recorded, content: { application/json: { schema: { $ref: '#/components/schemas/RequestDetails' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Not found }
+        '409': { description: Already decided, or approval blocked because the location is not yet confirmed, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: Missing reason or override reason, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/pharmacies/{pharmacyId}/revoke:
+    post:
+      tags: [admin]
+      summary: Revoke a verified pharmacy with a mandatory reason; it becomes rejected (FR-017a)
+      parameters:
+        - { name: pharmacyId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200': { description: Revoked, content: { application/json: { schema: { $ref: '#/components/schemas/RequestSummary' } } } }
+        '401': { $ref: '#/components/responses/NotLoggedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: Not found }
+        '409': { description: Pharmacy is not verified }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /public/pharmacies:
+    get:
+      tags: [public]
+      security: []
+      summary: |
+        Verified pharmacies only, with the verified badge and the administrator-reviewed accessibility
+        value (null reviewed value means no accessibility information) (FR-023, FR-023a, FR-024).
+        Cache at most 30 seconds. Foundation for feature 003 search.
+      responses:
+        '200': { description: Verified pharmacies, content: { application/json: { schema: { type: object, properties: { pharmacies: { type: array, items: { $ref: '#/components/schemas/PublicPharmacy' } } } } } } }
+  /cron/{job}:
+    get:
+      tags: [jobs]
+      security: [{ cronSecret: [] }]
+      summary: Run a scheduled job (Vercel Cron). 404 for unknown jobs; 401 without the secret.
+      parameters:
+        - { name: job, in: path, required: true, schema: { type: string, enum: [purge-unconfirmed-accounts, retry-geocoding, retry-emails] } }
+      responses:
+        '200': { description: Job result summary }
+        '401': { description: Missing or wrong secret }
+        '404': { description: Unknown job }
+  /demo/mailbox:
+    get:
+      tags: [demo]
+      security: []
+      summary: Mock email outbox, to read security codes (DEMO_MODE only; 404 otherwise)
+      responses:
+        '200': { description: Messages }
+        '404': { description: Demo mode is off }
+  /demo/clock:
+    post:
+      tags: [demo]
+      security: []
+      summary: Advance the demo clock (DEMO_MODE only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [advanceMinutes], properties: { advanceMinutes: { type: integer, minimum: 1, maximum: 10080 } } }
+      responses:
+        '200': { description: New time }
+        '404': { description: Demo mode is off }
+  /demo/faults:
+    post:
+      tags: [demo]
+      security: []
+      summary: Set a mock adapter's fault mode (DEMO_MODE only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [adapter, mode]
+              properties:
+                adapter: { type: string, enum: [email, license-check, geocoding] }
+                mode: { type: string, enum: [none, unavailable, slow] }
+      responses:
+        '200': { description: Applied }
+        '404': { description: Demo mode is off }
+  /demo/jobs/run:
+    post:
+      tags: [demo]
+      security: []
+      summary: Run all scheduled jobs now (DEMO_MODE only)
+      responses:
+        '200': { description: Job results }
+        '404': { description: Demo mode is off }
+  /demo/reset:
+    post:
+      tags: [demo]
+      security: []
+      summary: Reset the mock data to the seed (DEMO_MODE only)
+      responses:
+        '204': { description: Reset }
+        '404': { description: Demo mode is off }
+components:
+  securitySchemes:
+    sessionCookie: { type: apiKey, in: cookie, name: pf_session }
+    cronSecret: { type: http, scheme: bearer }
+  responses:
+    Invalid:
+      description: Validation failed; nothing changed
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotLoggedIn: { description: Login required }
+    Forbidden: { description: The role does not permit this }
+    RateLimited: { description: Too many attempts; try again later (Retry-After header) }
+    EmailTaken: { description: An account with this email already exists (no account details returned) }
+    BadCode: { description: Code wrong, expired or already used }
+    EmailNotSent: { description: The email could not be sent; request another code }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            fields: { type: object, additionalProperties: { type: string } }
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 10, maxLength: 128 }
+    EmailCode:
+      type: object
+      required: [email, code]
+      properties:
+        email: { type: string, format: email }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+    CodeSent:
+      type: object
+      properties:
+        status: { type: string, enum: [code_sent] }
+    Session:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, enum: [anonymous, staff, admin] }
+    Accessibility:
+      type: string
+      enum: [yes, no, unknown]
+    Address:
+      type: object
+      required: [line1, city, state, postalCode]
+      properties:
+        line1: { type: string, maxLength: 120 }
+        city: { type: string, maxLength: 80 }
+        state: { type: string, maxLength: 40 }
+        postalCode: { type: string, maxLength: 12 }
+    RegistrationForm:
+      type: object
+      required: [name, phone, address, licenseNumber, licenseDocument]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        phone: { type: string }
+        contactEmail: { type: string, format: email }
+        address: { type: string, description: JSON-encoded Address }
+        licenseNumber: { type: string }
+        accessibility: { $ref: '#/components/schemas/Accessibility' }
+        licenseDocument: { type: string, format: binary, description: PDF, JPEG or PNG, at most 4 MB }
+    ProfileEdit:
+      type: object
+      properties:
+        phone: { type: string }
+        contactEmail: { type: string, format: email, nullable: true }
+        accessibility: { $ref: '#/components/schemas/Accessibility' }
+        confirmWillHide: { type: boolean, description: Required true when contact details change }
+    OwnPharmacy:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        contactEmail: { type: string, nullable: true }
+        address: { $ref: '#/components/schemas/Address' }
+        licenseNumber: { type: string }
+        locationStatus: { type: string, enum: [confirmed, not_yet_confirmed, no_match] }
+        accessibilityClaimed: { $ref: '#/components/schemas/Accessibility' }
+        accessibilityReviewed: { allOf: [{ $ref: '#/components/schemas/Accessibility' }], nullable: true }
+        accessibilityChangeUnderReview: { type: boolean }
+        verificationStatus: { type: string, enum: [pending, verified, rejected] }
+        latestRejectionReason: { type: string, nullable: true }
+        liveToConsumers: { type: boolean }
+        documentId: { type: string, nullable: true }
+    OwnPharmacyResponse:
+      type: object
+      properties:
+        pharmacy: { allOf: [{ $ref: '#/components/schemas/OwnPharmacy' }], nullable: true }
+    RequestSummary:
+      type: object
+      properties:
+        id: { type: string }
+        pharmacyName: { type: string }
+        kind: { type: string, enum: [registration, resubmission, profile_change, accessibility_change] }
+        status: { type: string, enum: [pending, approved, rejected] }
+        submittedAt: { type: string, format: date-time }
+    RequestDetails:
+      allOf:
+        - $ref: '#/components/schemas/RequestSummary'
+        - type: object
+          properties:
+            pharmacyId: { type: string }
+            submission: { type: object }
+            currentReviewedAccessibility: { allOf: [{ $ref: '#/components/schemas/Accessibility' }], nullable: true }
+            requestedAccessibility: { allOf: [{ $ref: '#/components/schemas/Accessibility' }], nullable: true }
+            locationStatus: { type: string, enum: [confirmed, not_yet_confirmed, no_match] }
+            registryResult: { type: string, enum: [found, not_found, unavailable], nullable: true }
+            documentAvailable: { type: boolean }
+            decidedAt: { type: string, format: date-time, nullable: true }
+            reason: { type: string, nullable: true }
+            overrideReason: { type: string, nullable: true }
+    Decision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        reason: { type: string, minLength: 3, maxLength: 1000, description: Required to reject }
+        overrideReason: { type: string, minLength: 3, maxLength: 1000, description: Required to approve a registration when the registry result is not_found or unavailable }
+    PublicPharmacy:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        address: { $ref: '#/components/schemas/Address' }
+        phone: { type: string }
+        verified: { type: boolean, enum: [true], description: Always true; drives the verified badge }
+        accessibility: { allOf: [{ $ref: '#/components/schemas/Accessibility' }], nullable: true, description: Administrator-reviewed value only; null means no information }

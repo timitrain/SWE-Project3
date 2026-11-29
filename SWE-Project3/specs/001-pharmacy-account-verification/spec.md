@@ -18,6 +18,10 @@
 - Q: What should happen to a new account whose email is never confirmed? → A: It expires after 24 hours and is deleted. A new sign-up with that email before expiry replaces the unconfirmed account and sends a fresh code.
 - Q: If the licensing registry says "not found", should an administrator still be able to approve? → A: Yes, but the admin must enter a reason for overriding a "not found" or "unavailable" result, and it is recorded with the decision.
 
+### Session 2026-11-29
+
+- Q: How should the spec handle constitution Principle VII, which requires an administrator to review a pharmacy's wheelchair-accessibility value before consumers see it, at registration and whenever it changes? → A: Amend this spec in a basic way (no accessibility-criteria text for the interface): the administrator reviews the accessibility value as part of the registration decision, and an accessibility-only change on a verified pharmacy is reviewed separately while the pharmacy stays visible with its last reviewed value.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Pharmacy staff create an account and sign in (Priority: P1)
@@ -56,6 +60,7 @@ A logged-in staff member registers their pharmacy by entering profile details, a
 3. **Given** the accessibility question, **When** the staff member registers, **Then** they can choose only yes, no or unknown, and "unknown" is the default if they make no choice.
 4. **Given** a staff member who already has a pharmacy, **When** they try to register a second one, **Then** the attempt is refused.
 5. **Given** the address service is unavailable, **When** a staff member submits an otherwise valid registration, **Then** it is saved as "pending", the portal states that the address is still being confirmed, and no error page is shown.
+6. **Given** a registration with a wheelchair-accessibility answer, **When** it is saved, **Then** the answer is held as the pharmacy's claim and is not shown to consumers until an administrator has reviewed it as part of the registration decision.
 
 ---
 
@@ -83,6 +88,11 @@ An administrator opens a pending registration and sees the pharmacy's details, t
 12. **Given** a request whose registry result is "not found" or "unavailable", **When** an administrator approves it with an override reason, **Then** the pharmacy is verified and the override reason is recorded with the decision.
 13. **Given** a request whose registry result is "not found" or "unavailable", **When** an administrator tries to approve it without an override reason, **Then** the approval is refused.
 14. **Given** a request whose registry result is "found", **When** an administrator approves it, **Then** no override reason is required.
+15. **Given** a pending registration, **When** an administrator opens it, **Then** the pharmacy's wheelchair-accessibility answer is shown among the details to be reviewed, and approving the request also approves that answer.
+16. **Given** a registration whose accessibility answer the administrator does not accept, **When** the administrator rejects the request with a reason naming it, **Then** staff see the reason and can correct the answer and resubmit.
+17. **Given** a pending accessibility-only change on a verified pharmacy, **When** an administrator opens it, **Then** they see the current reviewed value and the requested new value, and can approve it or reject it with a mandatory reason.
+18. **Given** an accessibility change that the administrator approves, **When** the decision is saved, **Then** the new value becomes the reviewed value shown to consumers.
+19. **Given** an accessibility change that the administrator rejects, **When** the decision is saved, **Then** the last reviewed value stays in place, the pharmacy stays verified, and staff see the reason.
 
 ---
 
@@ -101,7 +111,9 @@ Staff can view their pharmacy's verification status at any time: pending, verifi
 3. **Given** a rejected pharmacy, **When** staff view status, **Then** they see "rejected" with the reason given.
 4. **Given** a rejected pharmacy, **When** staff submit corrected details and a license document, **Then** the status returns to "pending" and a new request is available for administrators.
 5. **Given** a pending pharmacy, **When** staff try to resubmit, **Then** it is refused, because resubmission is only for rejected pharmacies.
-6. **Given** a verified pharmacy, **When** staff change its contact details or wheelchair accessibility and confirm after being warned, **Then** the changes are saved, the status becomes "pending", the pharmacy disappears from consumer search, and a new request is available for administrators.
+6. **Given** a verified pharmacy, **When** staff change its contact details (with or without a change to wheelchair accessibility) and confirm after being warned, **Then** the changes are saved, the status becomes "pending", the pharmacy disappears from consumer search, and a new request is available for administrators.
+9. **Given** a verified pharmacy, **When** staff change only its wheelchair-accessibility answer, **Then** the pharmacy stays verified and visible, staff see "accessibility change under review", and consumers continue to see the last reviewed value until an administrator approves the change.
+10. **Given** a pending accessibility change, **When** staff try to change the accessibility answer again, **Then** the new answer replaces the pending one and still awaits review, and the last reviewed value stays visible to consumers.
 7. **Given** a verified pharmacy, **When** staff try to change its name, address or license number, **Then** the change is refused.
 8. **Given** a verified pharmacy, **When** staff start an edit but do not confirm the warning that it will leave search, **Then** nothing is changed and the pharmacy stays verified.
 
@@ -154,6 +166,8 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - The pharmacy's address cannot be matched to a location (the address service answers but finds no match): the submission is refused with a request to correct the address, and nothing is saved.
 - The address service is unavailable or times out during registration: the registration is still saved as "pending" with its location marked "not yet confirmed"; the staff member is told verification may take longer; the system retries locating the address automatically.
 - The rejection or revocation email fails to send: the decision still stands, the portal shows the reason, and the email is retried.
+- A verified pharmacy's staff change only its accessibility answer: the pharmacy stays visible, with the last reviewed value shown to consumers, until an administrator approves the change.
+- A verified pharmacy's staff change an accessibility answer and contact details together: the pharmacy goes back to pending (hidden) and the accessibility answer is reviewed together with the rest.
 - A rejected pharmacy resubmits with the same document and no changes: the resubmission is allowed and goes back to pending.
 - The pharmacy's address cannot be understood: the submission is refused with a request to correct the address.
 
@@ -190,6 +204,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **FR-016**: The system MUST check the license number against the licensing registry when an administrator opens a request; if the registry cannot be reached it MUST show "registry result unavailable" and still allow a manual decision.
 - **FR-017**: An administrator MUST be able to approve a pending request, setting the pharmacy to "verified", or reject it with a mandatory reason, setting the pharmacy to "rejected". An administrator MUST NOT be able to approve a request while the pharmacy's location is "not yet confirmed"; rejecting MUST remain possible.
 - **FR-017b**: When the registry result is "not found" or "unavailable", the system MUST require the administrator to enter an override reason to approve, and MUST record that reason with the decision. When the result is "found", no override reason is required.
+- **FR-017c**: A pharmacy's wheelchair-accessibility answer is a claim that an administrator MUST review before consumers see it. The registration decision (approve or reject) MUST include that review: approving a registration approves its accessibility answer, and the administrator MUST be able to reject a registration, with a reason, because of it.
 - **FR-017a**: An administrator MUST be able to revoke a "verified" pharmacy by giving a mandatory reason, which sets it to "rejected" (the same status and reason shown to staff as any rejection) and removes it from consumer search immediately. Revocation MUST be refused for pharmacies that are not verified.
 - **FR-018**: The system MUST record each decision and each revocation with the acting administrator, the time, and (for rejections and revocations) the reason, and MUST refuse a second decision on an already-decided request.
 - **FR-019**: Only administrators MUST be able to view verification requests, record decisions, or revoke verification.
@@ -199,12 +214,14 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **FR-020**: Staff MUST be able to view their pharmacy's status (pending, verified, or rejected) and, when rejected, the stated reason.
 - **FR-020a**: When an administrator rejects a request or revokes a verified pharmacy, the system MUST email the pharmacy's staff account stating the outcome and the reason. No email is sent on approval. If the email cannot be sent, the system MUST retry it later, and the status and reason shown in the portal MUST be correct regardless.
 - **FR-021**: Staff of a rejected pharmacy MUST be able to edit details and/or upload a new license document and resubmit, which sets the status to "pending" and creates a new request; resubmission MUST be refused for pending pharmacies. Edits to verified pharmacies follow FR-021a.
-- **FR-021a**: Staff of a verified pharmacy MUST be able to edit its contact details and wheelchair accessibility. The system MUST warn them first that saving will return the pharmacy to "pending" and hide it from consumers, MUST apply the change only after they confirm, and on confirmation MUST set the status to "pending" and create a new verification request. The name, address and license number of a verified pharmacy MUST NOT be editable.
+- **FR-021a**: Staff of a verified pharmacy MUST be able to edit its contact details and wheelchair accessibility. When contact details are changed (with or without accessibility), the system MUST warn them first that saving will return the pharmacy to "pending" and hide it from consumers, MUST apply the change only after they confirm, and on confirmation MUST set the status to "pending" and create a new verification request. The name, address and license number of a verified pharmacy MUST NOT be editable.
+- **FR-021b**: When staff change only the wheelchair-accessibility answer of a verified pharmacy, the pharmacy MUST stay "verified" and visible, the change MUST create an accessibility review request for administrators, and consumers MUST keep seeing the last reviewed value until an administrator approves the new one. An administrator MUST be able to approve it, or reject it with a mandatory reason, in which case the last reviewed value stays and staff see the reason; the rejection MUST be emailed like other rejections (FR-020a). A newer answer MUST replace a still-pending one.
 - **FR-022**: The system MUST keep the history of requests and decisions for each pharmacy, so earlier rejections and reasons remain available to administrators.
 
 **Visibility and isolation**
 
 - **FR-023**: Consumer search results MUST include only pharmacies with status "verified", and MUST mark each with a "verified pharmacy" badge.
+- **FR-023a**: Consumers MUST only ever be shown a wheelchair-accessibility value that an administrator has reviewed. A pharmacy with no reviewed value MUST show no accessibility information (as for unknown).
 - **FR-024**: Pharmacies with status "pending" or "rejected" MUST NOT appear in any consumer-facing result, and this MUST take effect within 1 to 2 minutes when status changes.
 - **FR-025**: Every read or change of pharmacy-owned data by staff MUST be limited to the pharmacy linked to the logged-in account, determined from the login session and not from any value supplied by the client; other pharmacies' data MUST be indistinguishable from nonexistent data. Access to a pharmacy is determined by the staff account's link to that pharmacy, so that allowing more staff per pharmacy later does not change the access rules.
 - **FR-026**: The system MUST deny, with an appropriate message, every request made by a role that lacks permission for it, including anonymous users reaching pharmacy functions and staff reaching administrator functions.
@@ -220,8 +237,8 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - **Staff Account**: A pharmacy-staff login. Email, password (stored protected), confirmation state, linked pharmacy (at most one), role.
 - **Administrator Account**: A pre-created login with the administrator role; cannot be created through public sign-up.
 - **Security Code**: A single-use, expiring code emailed to a user, with a purpose (confirm email or reset password) and use state.
-- **Pharmacy**: A registered pharmacy. Name, contact details, address and location, location status (confirmed, not yet confirmed, no match), wheelchair accessibility (yes, no, unknown), verification status (pending, verified, rejected), latest rejection reason, owning staff account.
-- **Verification Request**: One submission for review. Linked pharmacy, submission time, license document, registry result, decision (approved or rejected), deciding administrator, decision time, reason, and an override reason when approved despite a "not found" or "unavailable" registry result. A revocation of a verified pharmacy is recorded against the request that verified it, with the revoking administrator, time and reason.
+- **Pharmacy**: A registered pharmacy. Name, contact details, address and location, location status (confirmed, not yet confirmed, no match), wheelchair accessibility (yes, no, unknown), verification status (pending, verified, rejected), latest rejection reason, owning staff account. Wheelchair accessibility is held twice: the claimed answer staff entered, and the reviewed value (yes, no, unknown, or none yet) that an administrator has approved and that consumers see.
+- **Verification Request**: One submission for review. It is either a registration or resubmission, or an accessibility-only change on a verified pharmacy (with the current reviewed value and the requested new value). Linked pharmacy, submission time, license document, registry result, decision (approved or rejected), deciding administrator, decision time, reason, and an override reason when approved despite a "not found" or "unavailable" registry result. A revocation of a verified pharmacy is recorded against the request that verified it, with the revoking administrator, time and reason.
 - **License Document**: The uploaded proof of license. File and file type, the owning request and pharmacy.
 - **Registry Result**: The outcome of checking the license number with the licensing registry: found, not found, or unavailable.
 
@@ -248,6 +265,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - Security codes are valid for a short period (such as 15 minutes) and attempts are limited (such as 5 failures before a temporary block); exact values are for planning.
 - When the address service is unavailable, locating a pharmacy's address is retried automatically at a regular interval (such as every 15 minutes); exact timing is for planning.
 - Password strength follows common practice (minimum length and not trivially guessable); exact rules are for planning.
+- The accessibility review is the administrator's judgment of the answer given (there is no separate accessibility document). The detailed accessibility-criteria text for the user interface is intentionally not part of this spec, by the team's decision.
 - Approval is not announced by email; staff see "verified and live" in the portal. Rejection and revocation are emailed (see FR-020a).
 - Changing the name, address or license number of an already-verified pharmacy (a pharmacy that has moved or changed hands is handled outside this release), deleting a pharmacy or account, and scheduled re-verification of verified pharmacies are out of scope for this release. Admin revocation of a verified pharmacy is in scope.
 - Account details and consumer searching beyond verified-only filtering (ranking, product data, stock freshness) belong to other features; this feature only supplies the verified filter and badge.
