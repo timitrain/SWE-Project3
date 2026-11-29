@@ -128,8 +128,6 @@ Trustworthy trip information
   list without extra taps.
 
 Accessible interfaces
-- All user interfaces (consumer app, pharmacy portal, admin console) MUST meet
-  WCAG 2.2 Level AA. Native mobile screens MUST meet the equivalent criteria.
 - Information MUST NOT be conveyed by color, icon or position alone. This includes
   stock status, stale data, verification and accessibility indicators.
 
