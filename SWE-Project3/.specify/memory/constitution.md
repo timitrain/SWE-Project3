@@ -79,8 +79,8 @@ be able to find medicine when one of them is down.
 Product prices MUST be represented, stored, transferred and computed with exact decimal types.
 - Binary floating-point types MUST NOT be used for prices at any layer, including database
   columns, API payloads, feed parsing and comparison or sorting logic.
-- Currency and scale (decimal places) MUST be defined once and applied consistently. Rounding
-  rules MUST be explicit and tested.
+- Currency and scale (decimal places) MUST be defined once and applied consistently (see
+  Region conventions under Additional Constraints). Rounding rules MUST be explicit and tested.
 - API payloads MUST carry prices in a lossless form (decimal string or integer minor units).
 - Feed Import MUST reject prices that are non-numeric, zero, negative or exceed the defined scale.
 
@@ -166,6 +166,10 @@ it must present product information precisely and never appear to give medical a
 - **Data stores**: Relational storage with geographic support holds accounts, pharmacies,
   products, listings, sync logs and the job table. Uploaded CSV feeds and license documents live
   in File Storage.
+- **Region conventions**: Prices are in US dollars (USD) with at most 2 decimal places;
+  values with more decimal places are rejected, never rounded. Prices are displayed with
+  exactly 2 decimal places (for example $12.50). Distances are measured and shown in miles.
+  These conventions apply to every feature.
 - **Technology stack**: Not fixed by this constitution. It is chosen in the implementation plan
   and MUST satisfy the principles above.
 - **Baseline documents**: The requirements and models under `docs/baseline/` are the starting
@@ -197,4 +201,4 @@ conflicts with it, the constitution wins until it is formally amended.
   review. Unjustified deviations MUST be fixed before completion. Justified exceptions MUST be
   recorded in the plan with the reason and a rejected simpler alternative.
 
-**Version**: 1.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-28
+**Version**: 1.2.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-28

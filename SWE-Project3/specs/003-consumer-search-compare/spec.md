@@ -49,7 +49,7 @@ Each result shows the exact item and how reliable the information is. For every 
 5. **Given** a product that is prescription-only, **When** it is shown, **Then** it is marked "prescription only"; a product that is not is marked as available without a prescription.
 6. **Given** a pharmacy recorded as wheelchair accessible, **When** its results are shown, **Then** a wheelchair-accessible flag is shown; a pharmacy recorded as not accessible shows "not wheelchair accessible"; a pharmacy with unknown accessibility shows no flag.
 7. **Given** the search screen, a results screen, the comparison view or a pharmacy detail screen, **When** it is shown, **Then** it includes a notice that information may not reflect the current stock, that prices are the pharmacy's listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
-8. **Given** a price stored as 12.50, **When** it is shown, **Then** it is displayed exactly as 12.50 in the local currency format, never rounded or altered.
+8. **Given** a price stored as 12.50, **When** it is shown, **Then** it is displayed exactly as $12.50 (US dollars), never rounded or altered.
 9. **Given** a product that has been discontinued, **When** a visitor searches, **Then** it does not appear in results.
 
 ---
@@ -153,7 +153,7 @@ If the location or directions service is down, the visitor can still search. Res
 **Location and ranking**
 
 - **FR-006**: The search origin MUST be either the visitor's current location, with their permission, or an address they type. If current location is denied or unavailable, the visitor MUST be able to type an address instead. A search with neither a current location nor a typed address MUST NOT be run; the visitor MUST be asked to provide one.
-- **FR-007**: Results MUST be ordered nearest first by distance from the search origin, with ties broken alphabetically by pharmacy name, and each result MUST show its distance (in kilometres, measured in a straight line).
+- **FR-007**: Results MUST be ordered nearest first by distance from the search origin, with ties broken alphabetically by pharmacy name, and each result MUST show its distance (in miles, measured in a straight line).
 - **FR-008**: If the typed address cannot be located, the system MUST say so and ask for a new address or current location, and MUST NOT show results ranked from a wrong place.
 - **FR-009**: If the location service is unavailable and the visitor typed an address, the system MUST still return results ordered alphabetically by pharmacy name with a clear message that distance ordering is unavailable.
 - **FR-010**: The visitor's location MUST be used only to answer the current search and MUST NOT be stored, logged, or linked to the visitor; except that it is passed to the directions service when the visitor asks for directions, and only then.
@@ -172,7 +172,7 @@ If the location or directions service is down, the visitor can still search. Res
 - **FR-016**: Every result MUST show the product's prescription-only status as "prescription only" or "available without a prescription".
 - **FR-017**: Every result MUST show wheelchair access as follows: a flag when the pharmacy is recorded as accessible, a "not wheelchair accessible" note when recorded as not accessible, and nothing when unknown.
 - **FR-018**: When a pharmacy's last successful update is more than 24 hours old, every one of its results MUST carry a label saying the data is stale or likely out of date, along with its last-updated time. The label MUST NOT depend on colour alone.
-- **FR-019**: Prices MUST be shown exactly as stored, in the local currency format, with no rounding or alteration.
+- **FR-019**: Prices MUST be shown exactly as stored, in US dollars with two decimal places (for example $12.50), with no rounding or alteration.
 - **FR-020**: Every consumer screen (search, results, comparison and pharmacy details) MUST show a persistent notice that information may not reflect the current stock, that prices are listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
 
 **Accessibility filter**
@@ -231,15 +231,24 @@ If the location or directions service is down, the visitor can still search. Res
 - Stock status means "in stock" for every listed result, because only items with stock above zero are listed. Exact stock counts are not shown, since data can be up to 24 hours old.
 - "A few hundred pharmacies" is taken as up to 300 for performance checks.
 - The first page of results shows the nearest 20 pharmacies, with more available on request. There is no distance cut-off inside the covered region.
-- Distances are straight-line kilometres, not driving or walking distances.
+- Distances are straight-line miles, not driving or walking distances.
 - Name matching is by beginning of the brand or generic name. Matching by active ingredient, alternate brand names, typo correction and suggestions is out of scope for this release.
 - Narrowing results by dosage form or strength is out of scope. The visitor reads the presentation on each line and can type more of the name.
 - The accessibility filter keeps only pharmacies recorded as accessible. A pharmacy with unknown accessibility is excluded when it is on, and the visitor is told how many.
 - Up to four results can be compared at once.
-- All prices are in one currency with up to two decimal places, as in the data management feature.
+- All prices are in US dollars with at most two decimal places, per the constitution's Region conventions and the data management feature.
 - The wording of the pharmacist notice is finalized in planning, but it MUST cover the points in FR-020.
 - Consumers have no accounts and no saved searches, favourites, history or notifications in this release.
 - Mobile and web are delivered as one Progressive Web App: the same application runs in mobile and desktop browsers and can be installed to a phone's home screen, with the same search, results, compare and directions everywhere. Separate native mobile apps are out of scope for this release.
 - Purchasing, ordering, reserving, insurance checking and live inventory are out of scope.
 - The initial release covers a single city or region, as set out in the baseline requirements.
 - External systems (the location and address service and the maps and directions service) are accessed through replaceable adapters that fail gracefully, per the project constitution.
+
+## Baseline Deviations
+
+| Baseline source | Baseline says | This spec says | Reason | Revisit |
+|---|---|---|---|---|
+| docs/baseline/pharmafind_requirements_doc.md (vision: "a mobile and web application") | A mobile and web application, with no delivery form named | One Progressive Web App that runs in mobile and desktop browsers and can be installed on a phone; no separate native apps | One codebase for both platforms within the project timeline; an installed PWA still gives a phone app experience | Future release: native apps if needed |
+| docs/baseline/sequence_diagrams/seq_diagram1_p1.mmd (Step B, geocoding) | Typed addresses are always geocoded; no path for the geocoding service failing | If the location service is unavailable for a typed address, results are still returned in alphabetical order with a notice that distance ordering is unavailable (FR-009) | Constitution Principle IV requires graceful degradation | None |
+| docs/baseline/sequence_diagrams/seq_diagram1_p1.mmd (final step, "no pharmacies found") | One "no pharmacies found" result | Separate messages for no matching product, no verified pharmacy with it in stock, and an invalid search term (FR-005) | Tells the visitor whether to fix the spelling or try later | None |
+| docs/baseline/sequence_diagrams/seq_diagram1_p1.mmd and seq_diagram1_p2.mmd (`distance in km`) | Distances in kilometres | Distances in miles (FR-007) | Constitution Region conventions set miles for the US region | None |
