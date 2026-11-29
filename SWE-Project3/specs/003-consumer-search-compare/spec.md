@@ -8,6 +8,15 @@
 
 **Input**: User description: "Pharmafind consumer search and compare, for mobile and web, without login. Users search by brand or generic name from their current or a typed location. Results list verified pharmacies with the item in stock, nearest first, showing name, stock status, price, exact presentation and dosage, last updated, a stale label after 24 hours, a verified badge, prescription-only status, and wheelchair access when known, with an optional filter for it. Users can compare results and get directions. Show a disclaimer to consult a pharmacist. Results return in under 5 seconds for a few hundred pharmacies; 99% uptime. One city or region. No purchasing or reservations."
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: While an administrator is reviewing a change to a pharmacy's wheelchair-accessibility answer, what should consumers see for that pharmacy's accessibility? → A: The last reviewed value, until the new value is approved.
+- Q: When a visitor's phone or browser is offline, should the app ever show results from an earlier search? → A: Never. Offline, the visitor sees only an offline message, with no saved results.
+- Q: Can a visitor put results for different medicines into the same side-by-side comparison? → A: No. Only results with the same generic name can be compared together; different presentations of the same medicine are allowed and labeled. Selecting a different medicine is refused with a message.
+- Q: When a visitor asks for directions, should the route be for driving, walking, public transit, or let them pick? → A: Driving by default, with the visitor able to choose walking or public transit before opening the route.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Find nearby pharmacies that have my medicine (Priority: P1)
@@ -51,6 +60,9 @@ Each result shows the exact item and how reliable the information is. For every 
 7. **Given** the search screen, a results screen, the comparison view or a pharmacy detail screen, **When** it is shown, **Then** it includes a notice that information may not reflect the current stock, that prices are the pharmacy's listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
 8. **Given** a price stored as 12.50, **When** it is shown, **Then** it is displayed exactly as $12.50 (US dollars), never rounded or altered.
 9. **Given** a product that has been discontinued, **When** a visitor searches, **Then** it does not appear in results.
+10. **Given** a verified pharmacy whose staff have changed its wheelchair-accessibility answer and an administrator has not yet reviewed it, **When** a visitor searches, **Then** the result shows the last reviewed accessibility value, never the new unreviewed one.
+11. **Given** the administrator approves the changed answer, **When** the next search is made, **Then** the result shows the new value.
+12. **Given** the wheelchair filter is on and a pharmacy has a pending, unreviewed change, **When** a visitor searches, **Then** the pharmacy is included or excluded according to its last reviewed value.
 
 ---
 
@@ -87,7 +99,9 @@ A visitor picks several results and sees them side by side: pharmacy, presentati
 3. **Given** only one result is selected, **When** the visitor chooses compare, **Then** they are asked to select at least two.
 4. **Given** a comparison, **When** the visitor removes an item, **Then** it disappears from the comparison and the rest remain.
 5. **Given** any result, **When** the visitor opens that pharmacy's details, **Then** they see the pharmacy's name, address and contact details, its verified badge and accessibility, and every matching presentation with dosage, stock status, price and last-updated time.
-6. **Given** compared items with different presentations, **When** shown, **Then** each is clearly labeled with its own presentation so the prices are not mistaken as being for the same item.
+6. **Given** compared items with different presentations of the same medicine, **When** shown, **Then** each is clearly labeled with its own presentation so the prices are not mistaken as being for the same item.
+7. **Given** one result is already selected, **When** the visitor tries to select a result for a medicine with a different generic name, **Then** the selection is refused with a message that only the same medicine can be compared, and the existing selection is unchanged.
+8. **Given** a search that matched several different medicines, **When** the visitor selects results, **Then** they can start a comparison from any one medicine's results and cannot add results of another medicine to it.
 
 ---
 
@@ -104,6 +118,9 @@ From a result, a comparison or a pharmacy's details, the visitor can ask for dir
 1. **Given** a result, a comparison item or a pharmacy detail screen, **When** the visitor chooses directions, **Then** they are given a route or map link from their search location to that pharmacy.
 2. **Given** the directions service fails or is unavailable, **When** the visitor asks for directions, **Then** they are told directions are unavailable right now and the pharmacy's address is still shown for use in any map app.
 3. **Given** the visitor chose directions for one pharmacy, **When** the route is shown, **Then** it is for that pharmacy and not another one from the list.
+4. **Given** the visitor asks for directions without choosing a travel mode, **When** the route is offered, **Then** it is for driving.
+5. **Given** the visitor chooses walking or public transit before opening the route, **When** the route is offered, **Then** it is for the chosen mode.
+6. **Given** the directions service cannot provide a route for the chosen mode (for example no transit option), **When** the visitor asks, **Then** they are told that mode is not available for this trip and can pick another mode, and the pharmacy's address is still shown.
 
 ---
 
@@ -131,12 +148,13 @@ If the location or directions service is down, the visitor can still search. Res
 - A pharmacy is verified but has no listing for the medicine, or has stock of zero: it does not appear.
 - A pharmacy loses verified status while a visitor is looking at results: the next search or refresh no longer shows it, and opening its details shows it is no longer available.
 - Two pharmacies have the same name: they are told apart by address on every screen.
+- A pharmacy's accessibility answer is changed and awaiting administrator review: consumers keep seeing the last reviewed value until the change is approved.
 - The same product is matched by both its brand and generic name: it appears once, not twice.
 - A search matches many different products (for example, a very short common word): results are grouped by pharmacy and shown a page at a time, and the visitor can narrow the search by typing more of the name.
 - Data changes between searching and comparing: comparison shows the data from the results the visitor is looking at, and a refresh shows the latest.
 - A very large number of searches in a short time from the same source: further searches are slowed with a clear message rather than failing silently.
 - A price or details are missing for a listing: the line is not shown rather than shown incomplete.
-- The device or browser has no network connection: the visitor is told they are offline instead of seeing an empty or broken screen. Results saved from an earlier visit are never shown as current; if shown at all, they are clearly labeled as offline copies with the time they were loaded.
+- The device or browser has no network connection: the visitor is told they are offline instead of seeing an empty or broken screen. No results from an earlier search are shown while offline, and the visitor can search again once back online.
 
 ## Requirements *(mandatory)*
 
@@ -171,6 +189,7 @@ If the location or directions service is down, the visitor can still search. Res
 - **FR-015a**: When a search matches more than one distinct medicine (different generic name or active ingredients), results MUST make the difference unmistakable: each line names its medicine, and lines for different medicines MUST NOT be presented as interchangeable or compared as equivalent.
 - **FR-016**: Every result MUST show the product's prescription-only status as "prescription only" or "available without a prescription".
 - **FR-017**: Every result MUST show wheelchair access as follows: a flag when the pharmacy is recorded as accessible, a "not wheelchair accessible" note when recorded as not accessible, and nothing when unknown.
+- **FR-017a**: Consumers MUST only ever be shown a wheelchair-accessibility value that an administrator has reviewed. While a change to the value is awaiting review, results, comparisons, details and the wheelchair filter MUST use the last reviewed value, and MUST switch to the new value only once it is approved. A pharmacy that has never had a reviewed value MUST show no flag (as for unknown).
 - **FR-018**: When a pharmacy's last successful update is more than 24 hours old, every one of its results MUST carry a label saying the data is stale or likely out of date, along with its last-updated time. The label MUST NOT depend on colour alone.
 - **FR-019**: Prices MUST be shown exactly as stored, in US dollars with two decimal places (for example $12.50), with no rounding or alteration.
 - **FR-020**: Every consumer screen (search, results, comparison and pharmacy details) MUST show a persistent notice that information may not reflect the current stock, that prices are listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
@@ -183,22 +202,23 @@ If the location or directions service is down, the visitor can still search. Res
 
 **Compare and details**
 
-- **FR-024**: The visitor MUST be able to select between two and four results and view them side by side, showing every detail from FR-015 to FR-018, without searching again. Selecting more than four MUST be refused with a message.
+- **FR-024**: The visitor MUST be able to select between two and four results and view them side by side, showing every detail from FR-015 to FR-018, without searching again. Selecting more than four MUST be refused with a message. All results in one comparison MUST share the same generic name; selecting a result with a different generic name MUST be refused with a message, leaving the existing selection unchanged.
 - **FR-025**: The visitor MUST be able to open a pharmacy's details showing its name, address, contact details, verified badge, accessibility, and every matching presentation with dosage, stock status, price and last-updated time.
-- **FR-026**: Each item in a comparison MUST be labeled with its own presentation, and the system MUST NOT present prices of different presentations as directly equivalent.
+- **FR-026**: Each item in a comparison MUST be labeled with its own presentation (dosage form, strength and pack size), and the system MUST NOT present prices of different presentations as directly equivalent.
 
 **Directions**
 
-- **FR-027**: From a result, a comparison item or a pharmacy detail screen, the visitor MUST be able to get directions from the search origin to that pharmacy, delivered as a route or map link.
+- **FR-027**: From a result, a comparison item or a pharmacy detail screen, the visitor MUST be able to get directions from the search origin to that pharmacy, delivered as a route or map link. Driving MUST be the default travel mode, and the visitor MUST be able to choose walking or public transit before opening the route. If no route exists for the chosen mode, the visitor MUST be told so and be able to pick another mode.
 - **FR-028**: If the directions service is unavailable, the system MUST say so, show the pharmacy's address, and leave all other functions working.
 
 **Quality and protection**
 
 - **FR-029**: The system MUST return results for a region with up to a few hundred registered pharmacies in under 5 seconds, and MUST be available at least 99% of the time.
+- **FR-029a**: When the visitor's device has no connection, the app MUST show a clear offline message and MUST NOT show stock, price or availability information from any earlier search, whether in the app, in a comparison, or in an installed copy of the app.
 - **FR-030**: The system MUST limit excessive repeated searches from the same source, with a clear message, so that normal use is unaffected.
 - **FR-031**: Consumers MUST be able to use search, results, compare and directions only; they MUST NOT be able to reach any pharmacy-side or administrator function, and results MUST NOT expose any private pharmacy data (such as feed settings, import files, license documents or staff details).
 - **FR-032**: The system MUST NOT provide purchasing, ordering or reserving of any product.
-- **FR-033**: The screens MUST be usable with a screen reader and with larger text, and MUST NOT rely on colour alone to convey stock, stale, accessibility or prescription status.
+- **FR-033**: Every consumer screen MUST meet WCAG 2.2 Level AA (constitution Principle VII), including use with a screen reader, a keyboard, and larger text. Stock, stale, verified, accessibility and prescription status MUST NOT be conveyed by colour, icon or position alone; each MUST also be stated in text. In the results list, pharmacy name, stock status, price and presentation MUST be visible without extra taps.
 - **FR-034**: When an outside service (location, directions) fails, the system MUST keep every unaffected function working and tell the visitor in plain words what is limited.
 
 ### Key Entities *(include if feature involves data)*
@@ -236,6 +256,7 @@ If the location or directions service is down, the visitor can still search. Res
 - Narrowing results by dosage form or strength is out of scope. The visitor reads the presentation on each line and can type more of the name.
 - The accessibility filter keeps only pharmacies recorded as accessible. A pharmacy with unknown accessibility is excluded when it is on, and the visitor is told how many.
 - Up to four results can be compared at once.
+- Wheelchair accessibility values are reviewed by an administrator before consumers see them (constitution Principle VII). This feature only displays reviewed values; the review workflow itself, and what staff and administrators see while a change is pending, belong to the accounts and verification feature, which needs updating to match.
 - All prices are in US dollars with at most two decimal places, per the constitution's Region conventions and the data management feature.
 - The wording of the pharmacist notice is finalized in planning, but it MUST cover the points in FR-020.
 - Consumers have no accounts and no saved searches, favourites, history or notifications in this release.
