@@ -269,7 +269,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - This feature depends on accounts and verification: staff are logged in, linked to one pharmacy, and the pharmacy has a verification status.
 - The standard format has a header row and one row per product with at least: Pharmafind catalog ID, stock, and price. It may carry a pharmacy identifier; if present it must match. Exact columns are for planning and for the format documentation.
 - All prices are in US dollars with at most two decimal places, per the constitution's Region conventions. Stock is a whole number of zero or more, and zero means out of stock.
-- File limits (for example 5 MB and 10,000 rows), the allowed feed interval range (for example 15 minutes to 24 hours), and retention of stored file copies are for planning to finalize.
+- CSV files are limited to 4 MB, because the hosting platform (Vercel) limits request bodies to about 4.5 MB. The row limit (for example 10,000 rows), the allowed feed interval range (for example 15 minutes to 24 hours), and retention of stored file copies are for planning to finalize.
 - Pharmacies' feeds already use the standard format and catalog IDs. Non-conforming feeds are rejected, not translated.
 - Staff can add listings only for products already in the Pharmafind catalog. Adding new catalog products is out of scope.
 - Removing a listing is done by setting its stock to zero in this release. A separate delete is out of scope.

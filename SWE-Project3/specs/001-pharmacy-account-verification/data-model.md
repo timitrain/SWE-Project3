@@ -22,8 +22,8 @@ shared `Clock`. IDs are opaque random strings.
 | pharmacyId | string \| null | Staff only; at most one pharmacy, unique (FR-010) |
 | createdAt | instant | |
 
-Password rule: at least 10 characters, not equal to the email, not in a small deny list of common
-passwords (exact rule finalized in tasks, kept as a single validator).
+Password rule: at least 8 characters, including at least one uppercase letter, one number and one special character (a character that is not a letter or a number); at most 128 characters. Kept as a single shared validator used by
+sign-up and password reset.
 
 ### SecurityCode (L2)
 

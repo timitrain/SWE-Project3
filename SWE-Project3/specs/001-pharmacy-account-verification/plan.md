@@ -125,6 +125,9 @@ that match the baseline architecture diagram. Features 002 and 003 add folders u
 (for example `logic/feed-import`, `logic/search`, `data/adapters/drug-reference`) without moving
 anything. The L1 to L2 boundary is a real HTTP boundary (pages call `/api/*` through
 `src/presentation/api-client`), and Server Components never import from `logic` or `data`.
+The interim consumer page `(consumer)/pharmacies` exists only so User Story 5 (only verified
+pharmacies are visible) can be tested before search exists; feature 003 replaces it with the real
+search and results screens, and its tasks MUST remove the interim page rather than build a second one.
 
 ## Complexity Tracking
 

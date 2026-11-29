@@ -267,10 +267,10 @@ A staff member can view and change only the pharmacy tied to their own account. 
 - Each staff account manages exactly one pharmacy, and each pharmacy has exactly one staff account for this release. Multiple staff per pharmacy and chain pharmacies are out of scope.
 - Administrator accounts already exist in the system (loaded outside this feature), and administrators sign in through the same login with the administrator role. Administrator password reset uses the same emailed-code flow.
 - The licensing registry check is performed automatically when an administrator opens a request, using a license number the manager supplies in their registration details. The administrator makes the final decision either way, but approving over a "not found" or "unavailable" result needs a recorded override reason (FR-017b).
-- Accepted license documents are common document or image types (for example PDF, JPG, PNG) up to a reasonable size limit (such as 10 MB), to be finalized in planning.
+- Accepted license documents are common document or image types (for example PDF, JPG, PNG) up to 4 MB, because the hosting platform (Vercel) limits request bodies to about 4.5 MB.
 - Security codes are valid for a short period (such as 15 minutes) and attempts are limited (such as 5 failures before a temporary block); exact values are for planning.
 - When the address service is unavailable, locating a pharmacy's address is retried automatically at a regular interval (such as every 15 minutes); exact timing is for planning.
-- Password strength follows common practice (minimum length and not trivially guessable); exact rules are for planning.
+- Passwords MUST be at least 8 characters, including at least one uppercase letter, one number and one special character (a character that is not a letter or a number).
 - The accessibility review is the administrator's judgment of the answer given (there is no separate accessibility document). The detailed accessibility-criteria text for the user interface is intentionally not part of this spec, by the team's decision.
 - Approval is not announced by email; staff see "verified and live" in the portal. Rejection and revocation are emailed (see FR-020a).
 - Changing the name, address or license number of an already-verified pharmacy (a pharmacy that has moved or changed hands is handled outside this release), deleting a pharmacy or account, and scheduled re-verification of verified pharmacies are out of scope for this release. Admin revocation of a verified pharmacy is in scope.
