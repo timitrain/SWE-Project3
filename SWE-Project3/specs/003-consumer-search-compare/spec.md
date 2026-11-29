@@ -127,7 +127,7 @@ If the location or directions service is down, the visitor can still search. Res
 ### Edge Cases
 
 - The visitor is far outside the covered city or region: results still appear ordered by distance, and a notice says Pharmafind currently covers only its area and distances may be long.
-- The visitor has neither allowed location nor typed an address: they are asked to provide one before results are ranked, and may also search without a location, in which case results are ordered alphabetically with a notice.
+- The visitor has neither allowed location nor typed an address: the search is not run; they are asked to allow their current location or type an address, and no results are shown until they do.
 - A pharmacy is verified but has no listing for the medicine, or has stock of zero: it does not appear.
 - A pharmacy loses verified status while a visitor is looking at results: the next search or refresh no longer shows it, and opening its details shows it is no longer available.
 - Two pharmacies have the same name: they are told apart by address on every screen.
@@ -152,7 +152,7 @@ If the location or directions service is down, the visitor can still search. Res
 
 **Location and ranking**
 
-- **FR-006**: The search origin MUST be either the visitor's current location, with their permission, or an address they type. If current location is denied or unavailable, the visitor MUST be able to type an address instead.
+- **FR-006**: The search origin MUST be either the visitor's current location, with their permission, or an address they type. If current location is denied or unavailable, the visitor MUST be able to type an address instead. A search with neither a current location nor a typed address MUST NOT be run; the visitor MUST be asked to provide one.
 - **FR-007**: Results MUST be ordered nearest first by distance from the search origin, with ties broken alphabetically by pharmacy name, and each result MUST show its distance (in kilometres, measured in a straight line).
 - **FR-008**: If the typed address cannot be located, the system MUST say so and ask for a new address or current location, and MUST NOT show results ranked from a wrong place.
 - **FR-009**: If the location service is unavailable and the visitor typed an address, the system MUST still return results ordered alphabetically by pharmacy name with a clear message that distance ordering is unavailable.
