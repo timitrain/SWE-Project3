@@ -113,10 +113,11 @@ Staff can view their pharmacy's verification status at any time: pending, verifi
 4. **Given** a rejected pharmacy, **When** staff submit corrected details and a license document, **Then** the status returns to "pending" and a new request is available for administrators.
 5. **Given** a pending pharmacy, **When** staff try to resubmit, **Then** it is refused, because resubmission is only for rejected pharmacies.
 6. **Given** a verified pharmacy, **When** staff change its contact details (with or without a change to wheelchair accessibility) and confirm after being warned, **Then** the changes are saved, the status becomes "pending", the pharmacy disappears from consumer search, and a new request is available for administrators.
-9. **Given** a verified pharmacy, **When** staff change only its wheelchair-accessibility answer, **Then** the pharmacy stays verified and visible, staff see "accessibility change under review", and consumers continue to see the last reviewed value until an administrator approves the change.
-10. **Given** a pending accessibility change, **When** staff try to change the accessibility answer again, **Then** the new answer replaces the pending one and still awaits review, and the last reviewed value stays visible to consumers.
 7. **Given** a verified pharmacy, **When** staff try to change its name, address or license number, **Then** the change is refused.
 8. **Given** a verified pharmacy, **When** staff start an edit but do not confirm the warning that it will leave search, **Then** nothing is changed and the pharmacy stays verified.
+9. **Given** a verified pharmacy, **When** staff change only its wheelchair-accessibility answer, **Then** the pharmacy stays verified and visible, staff see "accessibility change under review", and consumers continue to see the last reviewed value until an administrator approves the change.
+10. **Given** a pending accessibility change, **When** staff try to change the accessibility answer again, **Then** the new answer replaces the pending one and still awaits review, and the last reviewed value stays visible to consumers.
+11. **Given** a pending pharmacy whose address found no match or is not yet confirmed, **When** staff correct the address, **Then** the open request is updated, the address is located again (or retried if the address service is unavailable), no new request is created, and no other detail can be changed this way.
 
 ---
 
@@ -230,7 +231,7 @@ A staff member can view and change only the pharmacy tied to their own account. 
 
 **Reliability**
 
-- **FR-028**: If the email service fails, the system MUST tell the user the email could not be sent and MUST allow requesting it again without corrupting the account state. The system MAY still deliver the same security code later, retrying while the code is valid; a code that has expired or been replaced MUST NOT be sent.
+- **FR-028**: If the email service fails, the system MUST tell the user the email could not be sent and MUST allow requesting it again without corrupting the account state. The system MUST still deliver the same security code later, retrying while the code is valid; a code that has expired or been replaced MUST NOT be sent.
 - **FR-029**: Decisions on a request MUST be applied in a way that survives two administrators acting at once: exactly one decision wins.
 
 **Accessibility of the pharmacy portal and admin console (constitution Principle VII)**

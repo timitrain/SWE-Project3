@@ -32,7 +32,7 @@ sign-up and password reset.
 | id | string | |
 | accountId | string | FK to Account |
 | purpose | `confirm_email` \| `reset_password` | |
-| codeHash | string | HMAC of the six-digit code; the code itself is never stored |
+| codeHash | string | HMAC of the six-digit code; this record never holds the code. The only other copy is the body of the code email in the notification outbox, kept just until the email is sent or the code is used, expires or is replaced, then cleared |
 | expiresAt | instant | Creation + 15 minutes |
 | usedAt, invalidatedAt | instant \| null | Single use; a newer code for the same account and purpose sets `invalidatedAt` on the older ones |
 | failedAttempts | integer | Five wrong guesses burn the code |
@@ -99,10 +99,11 @@ sign-up and password reset.
 | id | string | |
 | recipientAccountId | string | |
 | type | `security_code` \| `rejection` \| `revocation` \| `accessibility_rejection` | No email on approval (FR-020a) |
-| subject, body | string | Body never contains a password; codes appear only in `security_code` mail |
+| subject, body | string | Body never contains a password; codes appear only in `security_code` mail, and a `security_code` body is replaced by a placeholder once the email is sent or its code is used, expires or is replaced |
 | status | `pending` \| `sent` \| `failed` | All types are queued and retried about every 5 minutes. A `security_code` notification stops being retried when its code expires or is replaced by a newer code; a failed first attempt is still shown to the user (FR-028), who can request another code |
 | retryCount, nextAttemptAt | integer, instant \| null | Retry about every 5 minutes |
 | relatedRequestId | string \| null | |
+| relatedCodeId | string \| null | Set for `security_code` notifications; the retry job skips and clears the notification when that code is used, expired, invalidated or replaced |
 | createdAt, sentAt | instant | |
 
 ### ScheduledJob (L3, the job table)
