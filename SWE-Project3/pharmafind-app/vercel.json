@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "regions": ["iad1"],
+  "crons": [
+    { "path": "/api/cron/purge-unconfirmed-accounts", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/retry-geocoding", "schedule": "0 4 * * *" },
+    { "path": "/api/cron/retry-emails", "schedule": "0 5 * * *" }
+  ]
+}
