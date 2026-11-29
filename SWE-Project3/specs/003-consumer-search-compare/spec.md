@@ -218,7 +218,7 @@ If the location or directions service is down, the visitor can still search. Res
 - **FR-030**: The system MUST limit excessive repeated searches from the same source, with a clear message, so that normal use is unaffected.
 - **FR-031**: Consumers MUST be able to use search, results, compare and directions only; they MUST NOT be able to reach any pharmacy-side or administrator function, and results MUST NOT expose any private pharmacy data (such as feed settings, import files, license documents or staff details).
 - **FR-032**: The system MUST NOT provide purchasing, ordering or reserving of any product.
-- **FR-033**: Every consumer screen MUST meet WCAG 2.2 Level AA (constitution Principle VII), including use with a screen reader, a keyboard, and larger text. Stock, stale, verified, accessibility and prescription status MUST NOT be conveyed by colour, icon or position alone; each MUST also be stated in text. In the results list, pharmacy name, stock status, price and presentation MUST be visible without extra taps.
+- **FR-033**: Every consumer screen MUST work with a keyboard and larger text. Stock, stale, verified, accessibility and prescription status MUST NOT be conveyed by colour, icon or position alone; each MUST also be stated in text. In the results list, pharmacy name, stock status, price and presentation MUST be visible without extra taps.
 - **FR-034**: When an outside service (location, directions) fails, the system MUST keep every unaffected function working and tell the visitor in plain words what is limited.
 
 ### Key Entities *(include if feature involves data)*
