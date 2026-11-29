@@ -1,16 +1,3 @@
-<!--
-SYNC IMPACT REPORT (temporary; remove before committing)
-Version change: (template, unversioned) → 1.0.0
-Modified principles: none (initial adoption; all template placeholders replaced)
-Added sections: Core Principles I–VI; Additional Constraints; Development Workflow and
-  Quality Gates; Governance
-Removed sections: none
-Deferred TODOs: none. Tech stack is intentionally unspecified (left to /speckit-plan).
-Source note: the layered-architecture inputs were read from
-  docs/baseline/architecture_diagram/layer_specific_notes_and_descriptions.txt and
-  docs/baseline/architecture_diagram/architecture_diagram_overview.mmd (the paths named in the
-  request, layer_notes.txt and architecture_overview.mmd, do not exist).
--->
 # Pharmafind Constitution
 
 ## Core Principles
@@ -130,6 +117,13 @@ Trustworthy trip information
   24 hours, all of that pharmacy's results MUST be labeled as likely out of date.
 - Wheelchair accessibility MUST be shown when the data is available. Missing data
   MUST NOT be presented as either "accessible" or "not accessible".
+- Wheelchair accessibility is a verified claim, held to the same standard as the
+  pharmacy's license. An administrator MUST review a pharmacy's accessibility value
+  before consumers see it, both at registration and whenever it changes. Consumers
+  MUST NOT be shown an unreviewed accessibility value.
+- Accuracy takes priority over immediacy: when keeping trip information correct and
+  keeping it instantly updated conflict, specs MUST choose correctness and MUST state
+  what consumers see while a change is under review.
 - Pharmacy name, stock status, price and presentation MUST be visible in the results
   list without extra taps.
 
@@ -143,7 +137,9 @@ Verification
 - Each spec that includes a user interface MUST state accessibility acceptance criteria.
 - Each plan MUST say how they will be tested, using both automated checks or more manual approaches.
 - A pull request with a known violation MUST NOT be merged.
-Rationale: For these users, a wasted or wrong trip has a real physical cost.
+Rationale: For these users, a wasted or wrong trip has a real physical cost. A pharmacy
+wrongly listed as wheelchair accessible causes exactly that trip, so accessibility claims
+are reviewed like any other verified data rather than published on the pharmacy's word.
 
 ### VIII. User Safety and Informational Integrity (NON-NEGOTIABLE)
  
@@ -201,4 +197,4 @@ conflicts with it, the constitution wins until it is formally amended.
   review. Unjustified deviations MUST be fixed before completion. Justified exceptions MUST be
   recorded in the plan with the reason and a rejected simpler alternative.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-27
+**Version**: 1.1.0 | **Ratified**: 2026-11-27 | **Last Amended**: 2026-11-28
