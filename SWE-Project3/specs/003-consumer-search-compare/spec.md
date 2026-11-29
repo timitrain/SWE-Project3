@@ -160,7 +160,7 @@ If the location or directions service is down, the visitor can still search. Res
 
 **Which pharmacies and products appear**
 
-- **FR-011**: Results MUST include only pharmacies with status "verified" (see the accounts and verification feature) and only listings with stock above zero for products that are not discontinued (see the data management feature). A pharmacy whose status changes MUST stop or start appearing at once.
+- **FR-011**: Results MUST include only pharmacies with status "verified" (see the accounts and verification feature) and only listings with stock above zero for products that are not discontinued (see the data management feature). A pharmacy whose status changes MUST stop or start appearing(whichever one applies) within 1 to 2 minutes.
 - **FR-012**: Results MUST be grouped by pharmacy, with one line per matching presentation, so a pharmacy that has several presentations shows each separately.
 - **FR-013**: Results MUST be shown a page at a time when long (the nearest pharmacies first, with a way to see more), and a long list MUST NOT slow the first page.
 - **FR-014**: A listing with missing price, product details or pharmacy details MUST NOT appear in results.
