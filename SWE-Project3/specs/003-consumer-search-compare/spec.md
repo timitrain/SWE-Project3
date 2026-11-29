@@ -48,7 +48,7 @@ Each result shows the exact item and how reliable the information is. For every 
 4. **Given** a pharmacy whose last successful update was more than 24 hours ago, **When** its results are shown, **Then** every one of its results is labeled as stale or likely out of date, together with the last-updated time, and the label does not rely on colour alone.
 5. **Given** a product that is prescription-only, **When** it is shown, **Then** it is marked "prescription only"; a product that is not is marked as available without a prescription.
 6. **Given** a pharmacy recorded as wheelchair accessible, **When** its results are shown, **Then** a wheelchair-accessible flag is shown; a pharmacy recorded as not accessible shows "not wheelchair accessible"; a pharmacy with unknown accessibility shows no flag.
-7. **Given** any results screen or pharmacy detail screen, **When** it is shown, **Then** it includes a notice that information may not reflect the current stock, that prices are the pharmacy's listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
+7. **Given** the search screen, a results screen, the comparison view or a pharmacy detail screen, **When** it is shown, **Then** it includes a notice that information may not reflect the current stock, that prices are the pharmacy's listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
 8. **Given** a price stored as 12.50, **When** it is shown, **Then** it is displayed exactly as 12.50 in the local currency format, never rounded or altered.
 9. **Given** a product that has been discontinued, **When** a visitor searches, **Then** it does not appear in results.
 
@@ -136,7 +136,7 @@ If the location or directions service is down, the visitor can still search. Res
 - Data changes between searching and comparing: comparison shows the data from the results the visitor is looking at, and a refresh shows the latest.
 - A very large number of searches in a short time from the same source: further searches are slowed with a clear message rather than failing silently.
 - A price or details are missing for a listing: the line is not shown rather than shown incomplete.
-- The device or browser has no network connection: the visitor is told they are offline instead of seeing an empty or broken screen.
+- The device or browser has no network connection: the visitor is told they are offline instead of seeing an empty or broken screen. Results saved from an earlier visit are never shown as current; if shown at all, they are clearly labeled as offline copies with the time they were loaded.
 
 ## Requirements *(mandatory)*
 
@@ -173,7 +173,7 @@ If the location or directions service is down, the visitor can still search. Res
 - **FR-017**: Every result MUST show wheelchair access as follows: a flag when the pharmacy is recorded as accessible, a "not wheelchair accessible" note when recorded as not accessible, and nothing when unknown.
 - **FR-018**: When a pharmacy's last successful update is more than 24 hours old, every one of its results MUST carry a label saying the data is stale or likely out of date, along with its last-updated time. The label MUST NOT depend on colour alone.
 - **FR-019**: Prices MUST be shown exactly as stored, in the local currency format, with no rounding or alteration.
-- **FR-020**: Every results screen and pharmacy detail screen MUST show a notice that information may not reflect the current stock, that prices are listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
+- **FR-020**: Every consumer screen (search, results, comparison and pharmacy details) MUST show a persistent notice that information may not reflect the current stock, that prices are listed retail prices and may not reflect insurance or discounts, and that the visitor should consult a pharmacist.
 
 **Accessibility filter**
 
@@ -216,7 +216,7 @@ If the location or directions service is down, the visitor can still search. Res
 
 - **SC-001**: Results appear in under 5 seconds for a region with up to 300 registered pharmacies.
 - **SC-002**: The search is available at least 99% of the time in any month.
-- **SC-003**: At least 90% of first-time visitors find a nearby pharmacy that has a common medicine in under 1 minute, without help.
+- **SC-003**: In a timed walkthrough, a tester who has not used the app before can go from opening it to seeing nearby pharmacies with a common medicine in under 1 minute, and from there to a comparison and directions in under 2 more minutes, without help.
 - **SC-004**: In 100% of tested searches, every listed pharmacy is verified, has the item in stock, and is ordered nearest first (or alphabetically when distance is unavailable and the visitor was told).
 - **SC-005**: In 100% of tested cases, a pharmacy that is pending, rejected or revoked, a discontinued product, and a zero-stock listing never appear.
 - **SC-006**: In 100% of tested results, the shown presentation, dosage, price, last-updated time and prescription-only status match the stored data exactly, and prices are never rounded.
@@ -224,7 +224,6 @@ If the location or directions service is down, the visitor can still search. Res
 - **SC-008**: With the wheelchair filter on, 100% of the pharmacies shown are recorded as accessible, and the visitor is told how many were hidden for unknown accessibility.
 - **SC-009**: A visitor can compare any two to four results and open a pharmacy's details in under 30 seconds after seeing results.
 - **SC-010**: When the location or directions service is unavailable, 100% of tested searches still return results (or a clear message for an address that cannot be found), never a blank or broken screen.
-- **SC-011**: At least 90% of tested users who rely on assistive technology can complete a search and open a pharmacy's details unaided.
 
 ## Assumptions
 
@@ -240,7 +239,7 @@ If the location or directions service is down, the visitor can still search. Res
 - All prices are in one currency with up to two decimal places, as in the data management feature.
 - The wording of the pharmacist notice is finalized in planning, but it MUST cover the points in FR-020.
 - Consumers have no accounts and no saved searches, favourites, history or notifications in this release.
-- Mobile and web offer the same search, results, compare and directions. A separate native mobile experience is for planning to define.
+- Mobile and web are delivered as one Progressive Web App: the same application runs in mobile and desktop browsers and can be installed to a phone's home screen, with the same search, results, compare and directions everywhere. Separate native mobile apps are out of scope for this release.
 - Purchasing, ordering, reserving, insurance checking and live inventory are out of scope.
 - The initial release covers a single city or region, as set out in the baseline requirements.
 - External systems (the location and address service and the maps and directions service) are accessed through replaceable adapters that fail gracefully, per the project constitution.
