@@ -133,7 +133,7 @@ paths:
               properties:
                 email: { type: string, format: email }
                 code: { type: string, pattern: '^[0-9]{6}$' }
-                newPassword: { type: string, minLength: 10 }
+                newPassword: { type: string, minLength: 8, maxLength: 128, description: "At least 8 characters with an uppercase letter, a number and a special character" }
       responses:
         '200': { description: Password changed }
         '400': { $ref: '#/components/responses/BadCode' }
@@ -388,7 +388,7 @@ components:
       required: [email, password]
       properties:
         email: { type: string, format: email, maxLength: 254 }
-        password: { type: string, minLength: 10, maxLength: 128 }
+        password: { type: string, minLength: 8, maxLength: 128, description: "At least 8 characters with an uppercase letter, a number and a special character" }
     EmailCode:
       type: object
       required: [email, code]
