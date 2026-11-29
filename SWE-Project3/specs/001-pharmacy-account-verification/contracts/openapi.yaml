@@ -167,6 +167,9 @@ paths:
         Edit contact details and/or accessibility of a verified pharmacy (FR-021a, FR-021b).
         Contact changes require confirmWillHide=true and return the pharmacy to pending;
         an accessibility-only change keeps it verified and creates a review request.
+        Also: while the pharmacy is pending and its location is not_yet_confirmed or no_match,
+        a body containing only `address` corrects the address in place on the open request and
+        locates it again (FR-011b); any other field in that case is rejected with 422.
       requestBody:
         required: true
         content:
@@ -177,8 +180,8 @@ paths:
         '401': { $ref: '#/components/responses/NotLoggedIn' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: No pharmacy for this account }
-        '409': { description: Warning not confirmed, or pharmacy is not verified }
-        '422': { description: Invalid input or attempt to change name, address or license number, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '409': { description: Warning not confirmed, or pharmacy is neither verified nor pending with an unconfirmed location }
+        '422': { description: Invalid input, attempt to change name or license number, or to change the address of a verified pharmacy, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /pharmacy/resubmit:
     post:
       tags: [pharmacy]
@@ -432,6 +435,7 @@ components:
         phone: { type: string }
         contactEmail: { type: string, format: email, nullable: true }
         accessibility: { $ref: '#/components/schemas/Accessibility' }
+        address: { $ref: '#/components/schemas/Address', description: Only accepted while the pharmacy is pending with an unconfirmed location (FR-011b) }
         confirmWillHide: { type: boolean, description: Required true when contact details change }
     OwnPharmacy:
       type: object
