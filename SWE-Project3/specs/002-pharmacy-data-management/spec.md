@@ -183,6 +183,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - **FR-019**: The "last successful update" MUST be the most recent of: a manual save that changed data, an import that saved at least one row, or a feed pull that saved at least one row. Rejected files, imports with no saved rows, failed pulls, and no-change saves MUST NOT count.
 - **FR-019a**: Freshness MUST be tracked for the pharmacy as a whole, not per product. The pharmacy's last successful update time (FR-019) MUST be the only "last updated" time shown for any of its listings, to staff and to consumers, and when it is more than 24 hours old every listing of that pharmacy MUST be treated as out of date. There MUST NOT be a separate per-listing stale status.
 - **FR-020**: For an enabled feed the dashboard MUST show whether the latest feed attempt succeeded or failed.
+- **FR-020a**: The dashboard MUST show the summary of the most recent imports (CSV or feed): rows accepted, rows rejected, and the reason for each rejected row, so problems in an automatic feed are visible to staff.
 - **FR-021**: Staff MUST be able to preview their pharmacy's listings as consumers see them (stock status, price, presentation, the pharmacy's last successful update time (the same for every listing), verified status), and for a pharmacy that is not verified the preview MUST state that consumers cannot see it yet.
 
 **Stale-data alerts**

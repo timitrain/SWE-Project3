@@ -173,7 +173,7 @@ it must present product information precisely and never appear to give medical a
 
 ## Development Workflow and Quality Gates
 
-- Every plan MUST include a Constitution Check against Principles I–VI before design and again
+- Every plan MUST include a Constitution Check against Principles I–VIII before design and again
   after design. Violations MUST be listed in the plan's complexity/justification section.
 - Every spec and task list MUST identify the layer(s) each component belongs to and the adapter
   mocks and degradation behavior required.
