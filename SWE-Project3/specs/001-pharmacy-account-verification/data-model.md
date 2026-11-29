@@ -46,7 +46,7 @@ sign-up and password reset.
 | name | string | Required, 2 to 120 characters; not editable while verified |
 | phone | string | Required contact detail, validated format |
 | contactEmail | string \| null | Optional public contact email |
-| address | object | `line1`, `city`, `state`, `postalCode` (all required); not editable while verified |
+| address | object | `line1`, `city`, `state`, `postalCode` (all required); not editable while verified; correctable in place while the pharmacy is pending and `locationStatus` is `not_yet_confirmed` or `no_match` (FR-011b), which resets `locationStatus` and updates the open request's `submission` |
 | licenseNumber | string | Required, format-validated; not editable while verified |
 | location | `{lat, lng}` \| null | Null until geocoded |
 | locationStatus | `confirmed` \| `not_yet_confirmed` \| `no_match` | `not_yet_confirmed` when the address service was unavailable (FR-011a, FR-011b) |
@@ -100,7 +100,7 @@ sign-up and password reset.
 | recipientAccountId | string | |
 | type | `security_code` \| `rejection` \| `revocation` \| `accessibility_rejection` | No email on approval (FR-020a) |
 | subject, body | string | Body never contains a password; codes appear only in `security_code` mail |
-| status | `pending` \| `sent` \| `failed` | `security_code` mail is sent once and a failure is shown to the user (FR-028); the other types are retried |
+| status | `pending` \| `sent` \| `failed` | All types are queued and retried about every 5 minutes. A `security_code` notification stops being retried when its code expires or is replaced by a newer code; a failed first attempt is still shown to the user (FR-028), who can request another code |
 | retryCount, nextAttemptAt | integer, instant \| null | Retry about every 5 minutes |
 | relatedRequestId | string \| null | |
 | createdAt, sentAt | instant | |

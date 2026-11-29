@@ -26,8 +26,10 @@ interface EmailAdapter {
 ```
 
 Mock: appends to an in-memory outbox; supports fault modes `none`, `unavailable`, `slow`.
-Degraded behaviour: security-code mail failing → user told, may request again (FR-028); rejection and
-revocation mail failing → notification stays pending and is retried about every 5 minutes (FR-020a).
+Degraded behaviour: any mail failing → the notification stays pending and is retried about every 5
+minutes (constitution Principle IV). Security-code mail is retried only while its code is valid and
+not replaced, and the user is also told at once that it could not be sent and may request another
+code (FR-028); rejection and revocation mail is retried until delivered (FR-020a).
 
 ## LicenseCheckAdapter (used by Pharmacy Account Management and Verification)
 
