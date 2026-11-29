@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens (plan T004). Every foreground/background pair below meets WCAG 2.2 AA contrast
+ * (4.5:1 for text, 3:1 for UI components); tests/unit/a11y/contrast.test.ts checks them.
+ */
+:root {
+  color-scheme: light;
+  --pf-bg: #ffffff;
+  --pf-surface: #f3f4f6;
+  --pf-fg: #111827;
+  --pf-muted: #4b5563;
+  --pf-border: #6b7280;
+  --pf-primary: #1d4ed8;
+  --pf-primary-hover: #1e40af;
+  --pf-on-primary: #ffffff;
+  --pf-danger: #b91c1c;
+  --pf-danger-bg: #fef2f2;
+  --pf-success: #166534;
+  --pf-success-bg: #f0fdf4;
+  --pf-warning: #92400e;
+  --pf-warning-bg: #fffbeb;
+  --pf-focus: #1d4ed8;
+}
+
+@theme inline {
+  --color-pf-bg: var(--pf-bg);
+  --color-pf-surface: var(--pf-surface);
+  --color-pf-fg: var(--pf-fg);
+  --color-pf-muted: var(--pf-muted);
+  --color-pf-border: var(--pf-border);
+  --color-pf-primary: var(--pf-primary);
+  --color-pf-primary-hover: var(--pf-primary-hover);
+  --color-pf-danger: var(--pf-danger);
+  --color-pf-danger-bg: var(--pf-danger-bg);
+  --color-pf-success: var(--pf-success);
+  --color-pf-success-bg: var(--pf-success-bg);
+  --color-pf-warning: var(--pf-warning);
+  --color-pf-warning-bg: var(--pf-warning-bg);
+}
+
+html {
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--pf-bg);
+  color: var(--pf-fg);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Visible focus for keyboard users (WCAG 2.4.7 / 2.4.11). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+/* Minimum target size (WCAG 2.5.8). */
+:where(button, [role='button'], input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  min-height: 44px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  background: var(--pf-primary);
+  color: var(--pf-on-primary);
+  padding: 0.75rem 1rem;
+  z-index: 50;
+  border-radius: 0.25rem;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 1.25rem;
+  border-radius: 0.375rem;
+  border: 2px solid var(--pf-primary);
+  background: var(--pf-primary);
+  color: var(--pf-on-primary);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.pf-btn:hover {
+  background: var(--pf-primary-hover);
+  border-color: var(--pf-primary-hover);
+}
+.pf-btn[disabled] {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.pf-btn-secondary {
+  background: var(--pf-bg);
+  color: var(--pf-primary);
+}
+.pf-btn-secondary:hover {
+  background: var(--pf-surface);
+  color: var(--pf-primary-hover);
+}
+.pf-btn-danger {
+  background: var(--pf-danger);
+  border-color: var(--pf-danger);
+}
+.pf-btn-danger:hover {
+  background: #991b1b;
+  border-color: #991b1b;
+}
+
+.pf-input {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--pf-border);
+  border-radius: 0.375rem;
+  background: var(--pf-bg);
+  color: var(--pf-fg);
+  font: inherit;
+}
+.pf-input[aria-invalid='true'] {
+  border-color: var(--pf-danger);
+}
+
+.pf-card {
+  border: 1px solid var(--pf-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  background: var(--pf-bg);
+}
+
+.pf-notice {
+  border-left: 6px solid var(--pf-primary);
+  background: var(--pf-surface);
+  padding: 0.75rem 1rem;
+  border-radius: 0.25rem;
+}
+.pf-notice-error {
+  border-left-color: var(--pf-danger);
+  background: var(--pf-danger-bg);
+  color: var(--pf-danger);
+}
+.pf-notice-success {
+  border-left-color: var(--pf-success);
+  background: var(--pf-success-bg);
+  color: var(--pf-success);
+}
+.pf-notice-warning {
+  border-left-color: var(--pf-warning);
+  background: var(--pf-warning-bg);
+  color: var(--pf-warning);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

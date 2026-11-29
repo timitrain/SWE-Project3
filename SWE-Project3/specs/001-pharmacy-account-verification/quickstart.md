@@ -1,7 +1,6 @@
 # Quickstart: Validate Pharmacy Accounts, Registration and Verification
 
-A run-and-validate guide for feature 001. The app is built in `pharmafind-app/` (not created yet; the
-tasks step creates it). See [data-model.md](./data-model.md) for entities and
+A run-and-validate guide for feature 001. The app is built in `pharmafind-app/`. See [data-model.md](./data-model.md) for entities and
 [contracts/openapi.yaml](./contracts/openapi.yaml) for the API.
 
 ## Prerequisites
@@ -43,9 +42,9 @@ unscoped repository.
    confirmed email: refused; with an unconfirmed email before 24 hours: replaced; advance 25 hours and run
    jobs: the unconfirmed account is gone.
 2. **Register a pharmacy (US2)**: submit with a known address and a license PDF: saved as pending. Try
-   missing fields, an unknown address (refused, nothing saved), a 5 MB file and a renamed `.exe` (refused).
+   missing fields, an unknown address (refused, nothing saved), a file over 4 MB and a renamed `.exe` (refused).
    Switch geocoding to "unavailable" and register: saved as pending with the address still being
-   confirmed; switch it back, run jobs: location confirmed. A second pharmacy from the same account is refused.
+   confirmed; switch it back, advance the clock 16 minutes, run jobs: location confirmed (or, if the address was not found, "Address not found, please correct it" appears with a link to correct it). A second pharmacy from the same account is refused.
 3. **Administrator review (US3)**: log in as the admin; open the pending request: details, accessibility
    answer, registry result and document are shown. With a license number not in the registry, approving
    needs an override reason. While the location is unconfirmed, approving is blocked and rejecting works.
@@ -57,7 +56,7 @@ unscoped repository.
    then pending and hidden. Change only accessibility: stays verified, shows "accessibility change under
    review", and the public list keeps the last reviewed value until the admin approves it; a rejected
    change keeps the old value and emails the reason. Check the mailbox: rejection and revocation emails
-   exist, approval sends none. Switch email to "unavailable", reject a request, switch back, run jobs: the
+   exist, approval sends none. Switch email to "unavailable", reject a request, switch back, advance the clock 6 minutes, run jobs: the
    email is delivered once.
 5. **Consumer visibility (US5)**: `/pharmacies` (no login) and `GET /api/public/pharmacies` list only verified
    pharmacies, each with the verified badge; pending and rejected ones never appear; status changes show

@@ -1,0 +1,201 @@
+import { createHash } from 'node:crypto';
+import type { Clock } from '@/shared/clock';
+import type { IdGenerator } from '@/shared/ids';
+import type { FileStorage } from '../storage/port';
+import type { Account, Accessibility, Address, GeoPoint, LicenseDocument, Pharmacy, RequestStatus, VerificationRequest, VerificationStatus } from './entities';
+import type { Database } from './ports';
+
+/**
+ * Deterministic demo seed (plan T041, data-model.md "Seed data"): one administrator and staff accounts
+ * for every state. Takes an injected password hasher because the data layer must not import `interface`.
+ * All seeded accounts share one documented demo-only password (see .env.example).
+ */
+export interface SeedDeps {
+  db: Database;
+  storage: FileStorage;
+  clock: Clock;
+  ids: IdGenerator;
+  hashPassword: (password: string) => Promise<string>;
+  password: string;
+}
+
+export const SEED_ACCOUNTS = {
+  admin: 'admin@pharmafind.demo',
+  newStaff: 'new.staff@pharmafind.demo',
+  pendingStaff: 'pending.staff@pharmafind.demo',
+  verifiedStaff: 'verified.staff@pharmafind.demo',
+  verifiedStaff2: 'verified2.staff@pharmafind.demo',
+  rejectedStaff: 'rejected.staff@pharmafind.demo',
+} as const;
+
+/** A tiny but real PDF header + body, used as the seeded license document. */
+const SEED_PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+
+interface SeedPharmacy {
+  owner: keyof typeof SEED_ACCOUNTS;
+  name: string;
+  phone: string;
+  address: Address;
+  point: GeoPoint;
+  license: string;
+  claimed: Accessibility;
+  reviewed: Accessibility | null;
+  status: VerificationStatus;
+  rejectionReason: string | null;
+  contactEmail: string | null;
+}
+
+const PHARMACIES: SeedPharmacy[] = [
+  {
+    owner: 'verifiedStaff',
+    name: 'Main Street Pharmacy',
+    phone: '(214) 555-0101',
+    address: { line1: '100 Main St', city: 'Lakeside', state: 'TX', postalCode: '75001' },
+    point: { lat: 32.8101, lng: -96.7902 },
+    license: 'PH-TX-100234',
+    claimed: 'yes',
+    reviewed: 'yes',
+    status: 'verified',
+    rejectionReason: null,
+    contactEmail: 'hello@mainstreet.example',
+  },
+  {
+    owner: 'verifiedStaff2',
+    name: 'Oak Avenue Drugs',
+    phone: '(214) 555-0102',
+    address: { line1: '250 Oak Ave', city: 'Lakeside', state: 'TX', postalCode: '75001' },
+    point: { lat: 32.8156, lng: -96.7811 },
+    license: 'PH-TX-100235',
+    claimed: 'no',
+    reviewed: 'no',
+    status: 'verified',
+    rejectionReason: null,
+    contactEmail: null,
+  },
+  {
+    owner: 'pendingStaff',
+    name: 'Harbor Health Pharmacy',
+    phone: '(214) 555-0103',
+    address: { line1: '5 Harbor Way', city: 'Lakeside', state: 'TX', postalCode: '75004' },
+    point: { lat: 32.7853, lng: -96.8222 },
+    license: 'PH-TX-100236',
+    claimed: 'unknown',
+    reviewed: null,
+    status: 'pending',
+    rejectionReason: null,
+    contactEmail: null,
+  },
+  {
+    owner: 'rejectedStaff',
+    name: 'River Road Rx',
+    phone: '(214) 555-0104',
+    address: { line1: '15 River Rd', city: 'Lakeside', state: 'TX', postalCode: '75003' },
+    point: { lat: 32.7988, lng: -96.8014 },
+    license: 'PH-XX-999999',
+    claimed: 'yes',
+    reviewed: null,
+    status: 'rejected',
+    rejectionReason: 'The license number could not be confirmed with the licensing registry.',
+    contactEmail: null,
+  },
+];
+
+export async function seedDatabase(d: SeedDeps): Promise<void> {
+  const now = d.clock.now();
+  const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
+  const passwordHash = await d.hashPassword(d.password);
+
+  const accountIds = new Map<keyof typeof SEED_ACCOUNTS, string>();
+  const make = async (key: keyof typeof SEED_ACCOUNTS, role: Account['role']) => {
+    const account: Account = {
+      id: d.ids.next('acc'),
+      email: SEED_ACCOUNTS[key],
+      passwordHash,
+      role,
+      confirmedAt: daysAgo(30),
+      expiresAt: null,
+      sessionVersion: 1,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      pharmacyId: null,
+      createdAt: daysAgo(30),
+    };
+    await d.db.accounts.create(account);
+    accountIds.set(key, account.id);
+  };
+  await make('admin', 'admin');
+  for (const k of ['newStaff', 'pendingStaff', 'verifiedStaff', 'verifiedStaff2', 'rejectedStaff'] as const) await make(k, 'staff');
+
+  const adminId = accountIds.get('admin');
+  for (const sp of PHARMACIES) {
+    const ownerId = accountIds.get(sp.owner);
+    if (!ownerId || !adminId) continue;
+    const pharmacyId = d.ids.next('ph');
+    const requestId = d.ids.next('req');
+    const documentId = d.ids.next('doc');
+    const { storagePath } = await d.storage.store(SEED_PDF, { mimeType: 'application/pdf' });
+    const requestStatus: RequestStatus = sp.status === 'verified' ? 'approved' : sp.status === 'rejected' ? 'rejected' : 'pending';
+    const decided = sp.status !== 'pending';
+
+    const pharmacy: Pharmacy = {
+      id: pharmacyId,
+      ownerAccountId: ownerId,
+      name: sp.name,
+      phone: sp.phone,
+      contactEmail: sp.contactEmail,
+      address: sp.address,
+      licenseNumber: sp.license,
+      location: sp.point,
+      locationStatus: 'confirmed',
+      locationRetryAt: null,
+      accessibilityClaimed: sp.claimed,
+      accessibilityReviewed: sp.reviewed,
+      accessibilityPendingReview: null,
+      verificationStatus: sp.status,
+      latestRejectionReason: sp.rejectionReason,
+      verifiedAt: sp.status === 'verified' ? daysAgo(20) : null,
+      createdAt: daysAgo(25),
+      updatedAt: daysAgo(20),
+      version: 1,
+    };
+    const request: VerificationRequest = {
+      id: requestId,
+      pharmacyId,
+      kind: 'registration',
+      status: requestStatus,
+      submittedAt: daysAgo(25),
+      submission: {
+        name: sp.name,
+        phone: sp.phone,
+        contactEmail: sp.contactEmail,
+        address: sp.address,
+        licenseNumber: sp.license,
+        accessibility: sp.claimed,
+      },
+      currentReviewedAccessibility: null,
+      requestedAccessibility: null,
+      documentId,
+      registryResult: sp.status === 'pending' ? null : sp.license === 'PH-XX-999999' ? 'not_found' : 'found',
+      decidedBy: decided ? `admin:${adminId}` : null,
+      decidedAt: decided ? daysAgo(20) : null,
+      reason: sp.rejectionReason,
+      overrideReason: null,
+      revokedBy: null,
+      revokedAt: null,
+      revokeReason: null,
+      version: decided ? 2 : 1,
+    };
+    const document: LicenseDocument = {
+      id: documentId,
+      requestId,
+      pharmacyId,
+      fileName: 'license.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: SEED_PDF.byteLength,
+      storagePath,
+      sha256: createHash('sha256').update(SEED_PDF).digest('hex'),
+      uploadedAt: daysAgo(25),
+    };
+    await d.db.scoped.registerPharmacy(ownerId, { pharmacy, request, document });
+  }
+}
