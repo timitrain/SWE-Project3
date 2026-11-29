@@ -167,7 +167,8 @@ If the location or directions service is down, the visitor can still search. Res
 
 **What each result shows**
 
-- **FR-015**: Every result line MUST show: pharmacy name, distance (when known), exact presentation (dosage form, strength and pack size), stock status, price, the pharmacy's last-updated time, and a "verified pharmacy" badge.
+- **FR-015**: Every result line MUST show: the product's brand name and generic name, pharmacy name, distance (when known), exact presentation (dosage form, strength and pack size), stock status, price, the pharmacy's last-updated time, and a "verified pharmacy" badge.
+- **FR-015a**: When a search matches more than one distinct medicine (different generic name or active ingredients), results MUST make the difference unmistakable: each line names its medicine, and lines for different medicines MUST NOT be presented as interchangeable or compared as equivalent.
 - **FR-016**: Every result MUST show the product's prescription-only status as "prescription only" or "available without a prescription".
 - **FR-017**: Every result MUST show wheelchair access as follows: a flag when the pharmacy is recorded as accessible, a "not wheelchair accessible" note when recorded as not accessible, and nothing when unknown.
 - **FR-018**: When a pharmacy's last successful update is more than 24 hours old, every one of its results MUST carry a label saying the data is stale or likely out of date, along with its last-updated time. The label MUST NOT depend on colour alone.
