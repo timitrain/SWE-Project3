@@ -156,7 +156,7 @@ If the location or directions service is down, the visitor can still search. Res
 - **FR-007**: Results MUST be ordered nearest first by distance from the search origin, with ties broken alphabetically by pharmacy name, and each result MUST show its distance (in kilometres, measured in a straight line).
 - **FR-008**: If the typed address cannot be located, the system MUST say so and ask for a new address or current location, and MUST NOT show results ranked from a wrong place.
 - **FR-009**: If the location service is unavailable and the visitor typed an address, the system MUST still return results ordered alphabetically by pharmacy name with a clear message that distance ordering is unavailable.
-- **FR-010**: The visitor's location MUST be used only to answer the current search and MUST NOT be stored, logged, or linked to the visitor.
+- **FR-010**: The visitor's location MUST be used only to answer the current search and MUST NOT be stored, logged, or linked to the visitor; except that it is passed to the directions service when the visitor asks for directions, and only then.
 
 **Which pharmacies and products appear**
 
