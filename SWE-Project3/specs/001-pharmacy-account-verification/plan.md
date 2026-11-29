@@ -28,9 +28,9 @@ rejected by the validating component (Feed Import, in feature 002).
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5.x with `strict` and `noUncheckedIndexedAccess`; Node.js 20 LTS runtime (Vercel default); exact versions pinned at scaffold time.
+**Language/Version**: TypeScript 5.x with `strict` and `noUncheckedIndexedAccess`; Node.js 24 LTS runtime; exact versions pinned at scaffold time.
 
-**Primary Dependencies**: Next.js 15.x (App Router, route handlers on the Node.js runtime) and React 19; `zod` (input schemas, shared by server and client for early feedback only); `jose` (signed session tokens); Node built-in `crypto` (scrypt password hashing, HMAC, random codes); Tailwind CSS for styling. No ORM, no auth framework, no PWA plugin.
+**Primary Dependencies**: Next.js 16.x (App Router, route handlers on the Node.js runtime) and React 19; `zod` (input schemas, shared by server and client for early feedback only); `jose` (signed session tokens); Node built-in `crypto` (scrypt password hashing, HMAC, random codes); Tailwind CSS for styling. No ORM, no auth framework, no PWA plugin.
 
 **Storage**: Mock only. In-memory repositories (relational-shaped: entities, unique keys, foreign keys, version numbers) and an in-memory file store, held in a process-wide singleton and seeded at start-up. Real relational DB with geo extension and object storage are out of scope for the demo; the repository and storage ports are shaped so they can replace the mocks later. See Complexity Tracking.
 
@@ -58,10 +58,10 @@ rejected by the validating component (Feed Import, in feature 002).
 | IV. Graceful degradation | Bounded timeouts, typed errors at the adapter boundary, specified degraded behaviour; unavailable is not a user error | PASS | PASS: geocoding down → saved "not yet confirmed", retried, never verified without coordinates; license check down → "unavailable", admin decides with override reason; email down → user told (codes) or queued and retried (rejections). `withTimeout` and `AdapterUnavailable` vs `NoMatch` types (R-06). |
 | V. Exact decimal pricing | No float prices | N/A | N/A: this feature handles no prices. Money handling arrives with feature 002. |
 | VI. Automated tests before completion | Input validation, isolation and access-rule tests per feature; degraded-behaviour tests for adapters | PASS (approach) | PASS: test matrix in research R-09 and `quickstart.md`; every endpoint has validation, role and cross-pharmacy tests; each adapter has a degraded-path test. |
-| VII. Accessibility is core | Reviewed accessibility value only; WCAG 2.2 AA interfaces; no colour-only info; plan states how it is tested | PASS with one recorded deviation | PASS: accessibility review designed in (data-model.md, FR-017c, FR-021b, FR-023a); WCAG 2.2 AA tested with axe-core, keyboard-only end-to-end runs and a manual screen-reader checklist (R-08). Deviation: spec 001 intentionally has no UI accessibility criteria; see Complexity Tracking. |
+| VII. Accessibility is core | Reviewed accessibility value only; no colour-only info; plan states how it is tested | PASS | PASS: accessibility review designed in (data-model.md, FR-017c, FR-021b, FR-023a); WCAG 2.2 AA for all staff and admin screens (FR-030, SC-010) tested by axe on every page, keyboard-only end-to-end runs and a manual screen-reader checklist (R-08). |
 | VIII. User safety and informational integrity | No medical advice; persistent pharmacist disclaimer; no look-alike confusion | PASS | PASS: this feature shows no medicine data. The shared consumer layout carries the persistent disclaimer so every consumer page, including the interim public pharmacy list, has it. |
 
-Additional constraints: HTTPS only (Vercel), JSON responses, salted password hashes with scrypt, no secrets in the repository (`.env.example` only), region conventions not exercised here. No gate is failed; two justified deviations are listed under Complexity Tracking.
+Additional constraints: HTTPS only (Vercel), JSON responses, salted password hashes with scrypt, no secrets in the repository (`.env.example` only), region conventions not exercised here. No gate is failed; one justified deviation is listed under Complexity Tracking.
 
 ## Project Structure
 
@@ -130,5 +130,4 @@ anything. The L1 to L2 boundary is a real HTTP boundary (pages call `/api/*` thr
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| Principle VII: spec 001 states no accessibility acceptance criteria for its screens (the amendment covers only the accessibility-value review) | Team decision on 2026-11-29: keep the spec free of WCAG criteria. The plan still builds and tests every screen to WCAG 2.2 AA (R-08) so the principle's substance is met | Adding criteria to the spec was declined by the team; skipping accessibility testing would break the principle itself. Revisit if reviewers require the text in the spec |
 | Constitution "Data stores": relational storage with geo support and File Storage replaced by in-memory mocks | The project is a demo; the user requires mocks of all databases and external systems, and Vercel functions have no persistent disk | A real Postgres/PostGIS and object store need hosting, secrets and cost that the demo scope excludes. Repository and storage ports are relational-shaped, so a real implementation can replace the mocks later without touching L2 or L3 |

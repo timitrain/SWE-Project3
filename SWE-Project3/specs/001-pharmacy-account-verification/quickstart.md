@@ -6,7 +6,7 @@ tasks step creates it). See [data-model.md](./data-model.md) for entities and
 
 ## Prerequisites
 
-- Node.js 20 LTS and npm.
+- Node.js 24 LTS and npm.
 - Nothing else: all databases, files and external systems are in-process mocks.
 
 ## Setup and run
