@@ -1,0 +1,301 @@
+openapi: 3.1.0
+info:
+  title: Pharmafind REST API - Pharmacy Data Management (feature 002)
+  version: 0.1.0
+  description: |
+    Adds to the API in specs/001-pharmacy-account-verification/contracts/openapi.yaml; the session cookie,
+    error envelope, CSRF checks (same-origin Origin plus JSON or multipart content type) and the request-id
+    header are unchanged.
+
+    Rules for every pharmacy route below:
+    - The pharmacy is the one linked to the logged-in staff account. No route takes a pharmacy ID in the
+      path, query or body; another pharmacy's import or file ID returns 404.
+    - Anonymous: 401. Administrator: 403. Staff with no pharmacy: 409 `no_pharmacy`.
+    - Staff of a pending, verified or rejected pharmacy are all allowed (FR-029).
+    - Prices are decimal strings (never JSON numbers). A JSON number where a price string is expected is 400.
+servers:
+  - url: /api
+security:
+  - session: []
+paths:
+  /catalog:
+    get:
+      summary: Search the product catalog (read-only, staff)
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 120 }, description: Brand name, generic name or exact catalog ID; empty lists active products }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Page of products, content: { application/json: { schema: { $ref: '#/components/schemas/CatalogPage' } } } }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /catalog/{catalogId}:
+    get:
+      summary: One catalog product
+      parameters: [{ name: catalogId, in: path, required: true, schema: { type: string, pattern: '^PF-[0-9]{6}$' } }]
+      responses:
+        '200': { description: Product, content: { application/json: { schema: { $ref: '#/components/schemas/CatalogProduct' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /pharmacy/listings:
+    get:
+      summary: The pharmacy's listings with current catalog presentation
+      responses:
+        '200': { description: Listings, content: { application/json: { schema: { $ref: '#/components/schemas/ListingsResponse' } } } }
+  /pharmacy/listings/{catalogId}:
+    put:
+      summary: Manual save of one listing (add or change stock and price)
+      parameters: [{ name: catalogId, in: path, required: true, schema: { type: string, pattern: '^PF-[0-9]{6}$' } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stock, price]
+              additionalProperties: false
+              properties:
+                stock: { type: string, pattern: '^(0|[1-9][0-9]{0,6})$', description: Whole number 0 to 1000000 }
+                price: { type: string, pattern: '^(0|[1-9][0-9]{0,4})(\.[0-9]{1,2})?$', description: Greater than 0, at most 99999.99, one or two decimals }
+      responses:
+        '200': { description: Saved. `changed` false when the values were identical (does not count as an update), content: { application/json: { schema: { $ref: '#/components/schemas/ListingSaved' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { description: Catalog ID unknown, $ref: '#/components/responses/Error' }
+        '422': { description: Product is discontinued, $ref: '#/components/responses/Error' }
+  /pharmacy/dashboard:
+    get:
+      summary: Last successful update, freshness, latest feed attempt and recent imports
+      responses:
+        '200': { description: Dashboard, content: { application/json: { schema: { $ref: '#/components/schemas/Dashboard' } } } }
+  /pharmacy/preview:
+    get:
+      summary: The listings as consumers see them
+      responses:
+        '200': { description: Preview, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
+  /pharmacy/imports:
+    get:
+      summary: Past imports (latest 20), newest first
+      responses:
+        '200': { description: Imports, content: { application/json: { schema: { type: object, properties: { imports: { type: array, items: { $ref: '#/components/schemas/ImportSummary' } } } } } } }
+    post:
+      summary: Upload a CSV in the standard format
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: 'CSV, at most 4 MB (contracts/csv-format.md)' }
+      responses:
+        '201': { description: Processed now (at most 1000 rows) or rejected entirely; summary included. Whole-file rejection is 201 with outcome rejected_entirely and nothing saved, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
+        '202': { description: Received; processing in the background; poll the import, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { description: Another upload is still processing (`import_in_progress`), $ref: '#/components/responses/Error' }
+        '413': { description: Body larger than 4 MB, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
+  /pharmacy/imports/template:
+    get:
+      summary: CSV template with the header row only (catalog_id,stock,price,pharmacy_id)
+      responses:
+        '200': { description: text/csv, content: { text/csv: { schema: { type: string } } } }
+  /pharmacy/imports/{importId}:
+    get:
+      summary: One import with its summary and rejected rows
+      parameters:
+        - { name: importId, in: path, required: true, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 }, description: Rejected rows, 50 per page }
+      responses:
+        '200': { description: Import, content: { application/json: { schema: { $ref: '#/components/schemas/ImportDetail' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+  /pharmacy/imports/{importId}/file:
+    get:
+      summary: Download the kept copy of the file (own pharmacy only)
+      parameters: [{ name: importId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: 'text/csv attachment, nosniff', content: { text/csv: { schema: { type: string } } } }
+        '404': { description: No copy kept, or not this pharmacy's import, $ref: '#/components/responses/Error' }
+  /pharmacy/feed:
+    get:
+      summary: Feed settings and latest results (credential never returned)
+      responses:
+        '200': { description: Settings or none, content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
+    put:
+      summary: Connect or change the feed; the connection is tested first and the feed is enabled only if the test passes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, intervalMinutes]
+              additionalProperties: false
+              properties:
+                address: { type: string, maxLength: 2048, description: 'https URL; no embedded credentials, no localhost or private-network host' }
+                intervalMinutes: { type: integer, minimum: 15, maximum: 1440 }
+                credential: { type: string, maxLength: 256, description: 'Optional access key. Omit to keep the stored one; send null to remove it' }
+      responses:
+        '200': { description: 'Test passed and feed enabled (`enabled` true)', content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { description: 'Test did not pass; feed not enabled. `testOutcome` is refused (the feed said no) or unavailable (no answer)', content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
+    delete:
+      summary: Disable the feed (settings kept, pulls stop)
+      responses:
+        '200': { description: Disabled, content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
+  /cron/{job}:
+    get:
+      summary: Run one scheduled job (Vercel Cron). Bearer CRON_SECRET required
+      parameters:
+        - name: job
+          in: path
+          required: true
+          schema: { type: string, enum: [purge-unconfirmed-accounts, retry-geocoding, retry-emails, refresh-catalog, pull-feeds, process-imports, check-stale-data] }
+      security: [{ cron: [] }]
+      responses:
+        '200': { description: Job result }
+        '401': { $ref: '#/components/responses/Error' }
+  /demo/reference:
+    post:
+      summary: DEMO_MODE only. Switch the mock drug reference version
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer, enum: [1, 2, 3] } } } } }
+      responses:
+        '200': { description: Switched }
+        '404': { description: Not in demo mode, $ref: '#/components/responses/Error' }
+components:
+  securitySchemes:
+    session: { type: apiKey, in: cookie, name: pf_session }
+    cron: { type: http, scheme: bearer }
+  responses:
+    Error:
+      description: Error envelope from 001 (`code`, `message`, optional `requestId`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } }
+    ValidationError:
+      description: Input rejected; `fields` names each invalid field or file problem in text
+      content: { application/json: { schema: { $ref: '#/components/schemas/ErrorBody' } } }
+  schemas:
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        fields: { type: array, items: { type: object, properties: { field: { type: string }, message: { type: string } } } }
+    CatalogProduct:
+      type: object
+      required: [catalogId, brandName, genericName, dosageForm, strength, packSize, prescriptionOnly, generalInfo, status]
+      properties:
+        catalogId: { type: string }
+        brandName: { type: string }
+        genericName: { type: string }
+        dosageForm: { type: string }
+        strength: { type: string }
+        packSize: { type: string }
+        prescriptionOnly: { type: boolean }
+        generalInfo: { type: string }
+        status: { type: string, enum: [active, discontinued] }
+    CatalogPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/CatalogProduct' } }
+        next: { type: [string, 'null'] }
+    Listing:
+      type: object
+      required: [catalogId, stock, price, product, updatedAt]
+      properties:
+        catalogId: { type: string }
+        stock: { type: integer }
+        price: { type: string, description: 'Decimal string with exactly two decimals, for example "12.50"' }
+        product: { $ref: '#/components/schemas/CatalogProduct' }
+        discontinuedNotice: { type: [string, 'null'] }
+        updatedAt: { type: string, format: date-time, description: 'Record only; freshness uses the pharmacy-level time' }
+    ListingsResponse:
+      type: object
+      properties:
+        listings: { type: array, items: { $ref: '#/components/schemas/Listing' } }
+        feedEnabled: { type: boolean, description: 'When true the editor must warn that manual changes to products the feed reports will be replaced at the next pull' }
+    ListingSaved:
+      type: object
+      properties:
+        listing: { $ref: '#/components/schemas/Listing' }
+        changed: { type: boolean }
+        lastSuccessfulUpdate: { type: [string, 'null'], format: date-time }
+    Freshness:
+      type: object
+      required: [state, referenceTime]
+      properties:
+        state: { type: string, enum: [fresh, out_of_date, never_updated_since_verified, not_verified] }
+        referenceTime: { type: [string, 'null'], format: date-time }
+        source: { type: [string, 'null'], enum: [manual, csv, feed, null] }
+        staleAfterHours: { type: integer, const: 24 }
+    ImportSummary:
+      type: object
+      required: [id, source, status]
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [csv, feed] }
+        status: { type: string, enum: [processing, finished, failed] }
+        outcome: { type: [string, 'null'], enum: [rejected_entirely, accepted_with_rejections, accepted_fully, null] }
+        fileName: { type: [string, 'null'] }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        totalRows: { type: integer }
+        rowsAccepted: { type: integer }
+        rowsRejected: { type: integer }
+        countsAsUpdate: { type: boolean }
+        fileCopyKept: { type: boolean }
+        message: { type: [string, 'null'], description: 'Plain-language result, for example why the whole file was rejected or that a failed import changed nothing' }
+    ImportDetail:
+      allOf:
+        - { $ref: '#/components/schemas/ImportSummary' }
+        - type: object
+          properties:
+            rejections: { type: array, items: { type: object, properties: { row: { type: integer, description: '0 for a whole-file reason' }, field: { type: string }, code: { type: string }, reason: { type: string } } } }
+            page: { type: integer }
+            pageCount: { type: integer }
+    FeedState:
+      type: object
+      properties:
+        configured: { type: boolean }
+        address: { type: string }
+        intervalMinutes: { type: integer }
+        credentialHint: { type: [string, 'null'], description: 'Masked, last four characters only' }
+        enabled: { type: boolean }
+        testOutcome: { type: [string, 'null'], enum: [passed, refused, unavailable, null] }
+        lastPull: { type: [object, 'null'], properties: { at: { type: string, format: date-time }, outcome: { type: string, enum: [succeeded, failed, non_conforming] }, importId: { type: string } } }
+        nextPullAt: { type: [string, 'null'], format: date-time }
+        message: { type: [string, 'null'] }
+    Dashboard:
+      type: object
+      properties:
+        freshness: { $ref: '#/components/schemas/Freshness' }
+        verificationStatus: { type: string, enum: [pending, verified, rejected] }
+        feed: { $ref: '#/components/schemas/FeedState' }
+        processingImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }] }
+        recentImports: { type: array, items: { $ref: '#/components/schemas/ImportSummary' } }
+        pharmacyId: { type: string, description: 'Shown so staff can put it in the optional pharmacy_id CSV column' }
+    Preview:
+      type: object
+      properties:
+        visibleToConsumers: { type: boolean }
+        notVisibleReason: { type: [string, 'null'], description: 'Plain text, for example that the pharmacy is not verified yet' }
+        lastSuccessfulUpdate: { type: [string, 'null'], format: date-time }
+        stale: { type: boolean }
+        verified: { type: boolean }
+        listings:
+          type: array
+          items:
+            type: object
+            properties:
+              catalogId: { type: string }
+              brandName: { type: string }
+              genericName: { type: string }
+              dosageForm: { type: string }
+              strength: { type: string }
+              packSize: { type: string }
+              prescriptionOnly: { type: boolean }
+              stockStatus: { type: string, enum: [In stock, Out of stock] }
+              price: { type: string }
+        excluded:
+          type: array
+          description: Own listings consumers will not see (discontinued product)
+          items: { type: object, properties: { catalogId: { type: string }, brandName: { type: string }, reason: { type: string } } }
