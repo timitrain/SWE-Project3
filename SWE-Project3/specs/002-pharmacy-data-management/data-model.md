@@ -45,7 +45,7 @@ Read-only to staff; written only by the refresh (an L4 write used by the catalog
 | updatedAt | instant | Record of the last change; **not used for freshness** (FR-019a) |
 
 A listing stores no presentation or Rx fields: they are read from the catalog at every read (FR-035).
-Removing a listing = stock 0 (assumption). A listing whose product is `discontinued` stays visible to its
+Removing a listing = stock 0 (assumption); a manual save may set stock 0 on a listing whose product is `discontinued`, so staff can remove it. A listing whose product is `discontinued` stays visible to its
 staff with a "discontinued" notice and is excluded from the consumer view.
 
 ### Import (L3, pharmacy-owned)
@@ -71,7 +71,7 @@ One CSV upload or one feed pull.
 Rejection codes: `file_unreadable`, `file_type`, `file_too_large`, `file_empty`, `header_invalid`,
 `too_many_rows`, `pharmacy_mismatch`, `column_count`, `missing_field`, `bad_price`, `bad_stock`,
 `bad_catalog_id`, `unknown_product`, `discontinued_product`, `duplicate_in_file`, `feed_unavailable`,
-`feed_refused`. Only the latest 20 imports per pharmacy are kept (R-01).
+`feed_refused`. Only the latest 20 CSV imports and the latest 20 feed imports per pharmacy are kept (R-01).
 
 ### SyncRecord (L3, pharmacy-owned)
 
@@ -85,7 +85,7 @@ Rejection codes: `file_unreadable`, `file_type`, `file_too_large`, `file_empty`,
 | importId | string \| null | The import, for `csv` and `feed` |
 
 **Last successful update** = `at` of the latest record with `counts = true`; if none, the first-verification
-time (decision time of the first approved registration request in 001's request history). This one time is
+time (decision time of the first approved registration or resubmission request in 001's request history). This one time is
 the only "last updated" shown for any of the pharmacy's listings (FR-019a). Every counting record also
 cancels the pharmacy's pending stale alert.
 
@@ -112,8 +112,8 @@ settings; if the test fails the feed is left disabled (nothing half-applied).
 |---|---|---|
 | id | string | |
 | pharmacyId | string | |
-| periodKey | string | The instant of the reference time of the stale period (last counting update, or first verification). **Unique with `pharmacyId`**, so one alert per stale period |
-| status | `pending` \| `sent` \| `cancelled` | Cancelled when a counting update arrives first, or the pharmacy is no longer verified |
+| periodKey | string | The instant of the reference time of the stale period (last counting update, or first verification). **Unique with `pharmacyId` among alerts that are not `cancelled`**, so one alert per stale period |
+| status | `pending` \| `sent` \| `cancelled` | Cancelled when a counting update arrives first, or the pharmacy is no longer verified (a cancelled alert does not block a new one for the same period) |
 | attempts | integer | Send attempts so far |
 | notificationId | string \| null | The queued email in 001's outbox |
 | createdAt, sentAt | instant, instant \| null | |
@@ -129,8 +129,8 @@ settings; if the test fails the feed is left disabled (nothing half-applied).
 ## State transitions
 
 Import: `processing` → `finished` (with an outcome) or `failed`. A file rejected whole is recorded directly
-as `finished` / `rejected_entirely`. An import `processing` for more than 10 minutes becomes `failed`.
-At most one import per pharmacy is `processing` at a time.
+as `finished` / `rejected_entirely`. An import `processing` for more than 10 minutes becomes `failed` (by the job, or at once when it is read or a new upload starts).
+At most one CSV import per pharmacy is `processing` at a time (feed pulls are not limited by this rule).
 
 CatalogProduct: `active` ⇄ `discontinued` (only by the refresh).
 
@@ -142,7 +142,7 @@ StaleAlert: `pending` → `sent`, or `pending` → `cancelled`. A pending alert 
 
 ## Validation rules (from the spec)
 
-- Manual save and every CSV or feed row: catalog product exists and is `active`; `stock` matches
+- Manual save and every CSV or feed row: catalog product exists and is `active` (a manual save may also set stock 0 on an existing listing of a discontinued product); `stock` matches
   `^(0|[1-9][0-9]{0,6})$` and is at most 1,000,000; `price` matches `^(0|[1-9][0-9]{0,4})(\.[0-9]{1,2})?$`
   and is greater than zero (FR-002, FR-006). One shared validator is used by both paths.
 - CSV file: UTF-8, at most 4 MB, header exactly `catalog_id`, `stock`, `price` (and optionally

@@ -72,7 +72,7 @@ interface FeedImportService {
 type ImportOutcome =
   | { kind: 'finished'; import: Import }            // summary available now
   | { kind: 'processing'; import: Import }          // large file accepted; work continues
-  | { kind: 'busy' }                                // another upload is still processing (409)
+  | { kind: 'busy' }                                // another CSV upload is still processing (409); never returned for a feed pull
   | { kind: 'rejected'; import: Import };           // whole file rejected; nothing saved
 ```
 
@@ -91,12 +91,12 @@ interface PharmacyDataAccess {
   upsertListing(scope, input: { catalogId; stock; priceCents; sync: SyncRecordInput | null }):
     Promise<{ listing: Listing; changed: boolean }>;      // atomic with its sync record
   // imports
-  startImport(scope, import: NewImport): Promise<{ kind: 'ok'; import } | { kind: 'busy' }>;  // compare-and-set: one processing
+  startImport(scope, import: NewImport): Promise<{ kind: 'ok'; import } | { kind: 'busy' }>;  // compare-and-set: one processing CSV import per pharmacy (feed pulls skip it); first marks a processing import older than importStuckMinutes as failed
   commitImport(scope, importId, result: {            // ATOMIC: listings + sync record + import result (+ cancels pending alert)
     rows: { catalogId; stock; priceCents }[]; patch: ImportResultPatch; sync: SyncRecordInput }): Promise<Import>;
   failImport(scope, importId, reason): Promise<Import>;        // nothing else changes
-  listImports(scope, limit): Promise<Import[]>;
-  getImport(scope, importId): Promise<Import | null>;
+  listImports(scope, limit): Promise<Import[]>;               // marks a processing import older than importStuckMinutes as failed
+  getImport(scope, importId): Promise<Import | null>;         // same lazy failed-marking
   getImportFile(scope, importId): Promise<{ fileName; bytes } | null>;   // checks ownership
   // sync records
   latestCountingSync(scope): Promise<SyncRecord | null>;
@@ -132,7 +132,7 @@ interface UnscopedHandle {   // additions to 001
   getOwnerAccount(pharmacyId: string): Promise<Account | null>;
 }
 interface StaleAlertRepository {
-  createIfAbsent(a: NewStaleAlert): Promise<{ created: boolean; alert: StaleAlert }>;   // unique (pharmacyId, periodKey)
+  createIfAbsent(a: NewStaleAlert): Promise<{ created: boolean; alert: StaleAlert }>;   // unique (pharmacyId, periodKey) among non-cancelled alerts
   get(id): Promise<StaleAlert | null>;
   update(id, patch): Promise<StaleAlert>;
   cancelPendingFor(pharmacyId): Promise<number>;                         // called by the atomic commit paths
@@ -145,7 +145,7 @@ interface StaleAlertRepository {
 |---|---|---|
 | `refresh-catalog` | daily 03:00 UTC; retry 60 min after a failure | Fetch, validate, apply atomically |
 | `pull-feeds` | every 15 min | Pull each due enabled feed through the system scope into Feed Import |
-| `process-imports` | every 5 min | Start unstarted `processing` imports, fail ones stuck over 10 minutes, remove imports beyond the latest 20 per pharmacy |
+| `process-imports` | every 5 min | Start unstarted `processing` imports, fail ones stuck over 10 minutes, remove imports beyond the latest 20 CSV and latest 20 feed imports per pharmacy |
 | `check-stale-data` | every 15 min | Create at most one alert per stale period and queue the email |
 | `retry-emails` (001) | every 5 min | Also retries `stale_alert`, subject to its send guard |
 

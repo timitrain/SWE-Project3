@@ -156,7 +156,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - A manual save and an import occur at nearly the same moment on the same product: the later one stands and neither leaves a corrupted value.
 - The feed address stops responding after being enabled: the failure is recorded, existing listings are kept, and the stale rules apply as time passes.
 - The external drug reference is unavailable: rows are still checked against the catalog Pharmafind already holds; the catalog refresh is retried later (constitution Principle IV).
-- A row or manual save refers to a discontinued product: it is rejected with a reason.
+- A row or manual save refers to a discontinued product: it is rejected with a reason, except that a manual save setting stock to 0 on an existing listing of it is allowed so staff can remove it.
 - A product is discontinued while a pharmacy still lists it: the listing stays visible to the pharmacy's staff with a "discontinued" notice and is hidden from consumers.
 - The email service is down for a long time: the alert stays pending and is retried, and is dropped once the pharmacy's data is updated.
 - A pharmacy that has never had any data update: see Assumptions for when its 24 hours start.
@@ -172,7 +172,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 **Manual entry**
 
 - **FR-001**: Staff of a registered pharmacy MUST be able to add a listing for a product in the Pharmafind catalog, and edit the stock and price of any of their pharmacy's existing listings.
-- **FR-002**: The system MUST validate every manual save: stock a whole number of zero or more, price a number greater than zero with no more decimal places than the allowed price format, and the product present in the catalog and not discontinued. An invalid save MUST be refused with a message identifying the invalid value.
+- **FR-002**: The system MUST validate every manual save: stock a whole number of zero or more, price a number greater than zero with no more decimal places than the allowed price format, and the product present in the catalog and not discontinued (except that stock may be set to 0 on an existing listing of a discontinued product, see FR-034). An invalid save MUST be refused with a message identifying the invalid value.
 - **FR-003**: A successful manual save MUST be confirmed to the user and MUST count as a successful update.
 - **FR-003a**: While a pharmacy has an enabled automatic feed, the listing editor MUST show a warning that manual changes to products the feed reports will be replaced at the next accepted pull. An accepted pull MUST replace the stock and price of every product it reports, including ones changed by hand, and MUST leave products it does not report unchanged.
 
@@ -229,7 +229,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - **FR-031**: The catalog MUST be refreshed automatically every night, adding new products and updating changed ones, without anyone clicking anything.
 - **FR-032**: If the drug reference is unavailable or returns invalid data, the existing catalog MUST be kept unchanged, the failure MUST be recorded, and the refresh MUST be retried later. A failed or partial refresh MUST NOT remove or corrupt existing catalog products.
 - **FR-033**: Logged-in staff MUST be able to search the catalog by brand or generic name and see each product's catalog ID and full presentation. Staff MUST NOT be able to add, change or remove catalog products.
-- **FR-034**: A product that no longer appears in the drug reference MUST be marked discontinued, not deleted. New listings and updates for a discontinued product MUST be rejected; existing listings of it MUST be hidden from consumers and shown to staff with a "discontinued" notice.
+- **FR-034**: A product that no longer appears in the drug reference MUST be marked discontinued, not deleted. New listings and updates for a discontinued product MUST be rejected, except that staff MAY set stock to 0 on their own existing listing of it by manual entry so they can remove it; existing listings of it MUST be hidden from consumers and shown to staff with a "discontinued" notice.
 - **FR-035**: A listing MUST always show its catalog product's current presentation and prescription-only status; a listing MUST NOT override them.
 
 **Accessibility of the pharmacy portal (constitution Principle VII)**
