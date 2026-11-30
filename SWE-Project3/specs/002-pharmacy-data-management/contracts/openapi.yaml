@@ -62,7 +62,7 @@ paths:
         '422': { description: 'Product is discontinued (refused, unless the save sets stock to 0 on an existing listing)', $ref: '#/components/responses/Error' }
   /pharmacy/dashboard:
     get:
-      summary: Last successful update, freshness, latest feed attempt and recent imports
+      summary: Last successful update, freshness, latest feed attempt, and the latest CSV and feed import summaries
       responses:
         '200': { description: Dashboard, content: { application/json: { schema: { $ref: '#/components/schemas/Dashboard' } } } }
   /pharmacy/preview:
@@ -71,10 +71,6 @@ paths:
       responses:
         '200': { description: Preview, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
   /pharmacy/imports:
-    get:
-      summary: Past imports (latest 20 CSV uploads and latest 20 feed pulls), newest first
-      responses:
-        '200': { description: Imports, content: { application/json: { schema: { type: object, properties: { imports: { type: array, items: { $ref: '#/components/schemas/ImportSummary' } } } } } } }
     post:
       summary: Upload a CSV in the standard format
       requestBody:
@@ -99,20 +95,13 @@ paths:
         '200': { description: text/csv, content: { text/csv: { schema: { type: string } } } }
   /pharmacy/imports/{importId}:
     get:
-      summary: One import with its summary and rejected rows
+      summary: 'One kept import (the latest CSV or feed import, or one still processing) with its summary and rejected rows; older imports are not kept (FR-009)'
       parameters:
         - { name: importId, in: path, required: true, schema: { type: string } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 }, description: Rejected rows, 50 per page }
       responses:
         '200': { description: Import, content: { application/json: { schema: { $ref: '#/components/schemas/ImportDetail' } } } }
         '404': { $ref: '#/components/responses/Error' }
-  /pharmacy/imports/{importId}/file:
-    get:
-      summary: Download the kept copy of the file (own pharmacy only)
-      parameters: [{ name: importId, in: path, required: true, schema: { type: string } }]
-      responses:
-        '200': { description: 'text/csv attachment, nosniff', content: { text/csv: { schema: { type: string } } } }
-        '404': { description: No copy kept, or not this pharmacy's import, $ref: '#/components/responses/Error' }
   /pharmacy/feed:
     get:
       summary: Feed settings and latest results (credential never returned)
@@ -242,7 +231,6 @@ components:
         rowsAccepted: { type: integer }
         rowsRejected: { type: integer }
         countsAsUpdate: { type: boolean }
-        fileCopyKept: { type: boolean }
         message: { type: [string, 'null'], description: 'Plain-language result, for example why the whole file was rejected or that a failed import changed nothing' }
     ImportDetail:
       allOf:
@@ -271,7 +259,8 @@ components:
         verificationStatus: { type: string, enum: [pending, verified, rejected] }
         feed: { $ref: '#/components/schemas/FeedState' }
         processingImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }] }
-        recentImports: { type: array, items: { $ref: '#/components/schemas/ImportSummary' } }
+        latestCsvImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent finished CSV upload; replaced by the next one (no history, FR-009)' }
+        latestFeedImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent finished feed pull; replaced by the next one' }
         pharmacyId: { type: string, description: 'Shown so staff can put it in the optional pharmacy_id CSV column' }
     Preview:
       type: object

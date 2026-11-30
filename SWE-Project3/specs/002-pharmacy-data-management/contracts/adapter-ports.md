@@ -94,10 +94,11 @@ interface PharmacyDataAccess {
   startImport(scope, import: NewImport): Promise<{ kind: 'ok'; import } | { kind: 'busy' }>;  // compare-and-set: one processing CSV import per pharmacy (feed pulls skip it); first marks a processing import older than importStuckMinutes as failed
   commitImport(scope, importId, result: {            // ATOMIC: listings + sync record + import result (+ cancels pending alert)
     rows: { catalogId; stock; priceCents }[]; patch: ImportResultPatch; sync: SyncRecordInput }): Promise<Import>;
-  failImport(scope, importId, reason): Promise<Import>;        // nothing else changes
-  listImports(scope, limit): Promise<Import[]>;               // marks a processing import older than importStuckMinutes as failed
-  getImport(scope, importId): Promise<Import | null>;         // same lazy failed-marking
-  getImportFile(scope, importId): Promise<{ fileName; bytes } | null>;   // checks ownership
+  failImport(scope, importId, reason): Promise<Import>;        // listings unchanged; deletes the temporary file
+  latestImports(scope): Promise<{ csv: Import | null; feed: Import | null; processing: Import | null }>;  // marks a processing import older than importStuckMinutes as failed
+  getImport(scope, importId): Promise<Import | null>;         // same lazy failed-marking; only kept imports are found
+  // No import history (FR-009): commitImport and failImport also delete the previous finished import of the
+  // same source and the temporary file, in the same atomic call. There is no import list and no file download.
   // sync records
   latestCountingSync(scope): Promise<SyncRecord | null>;
   recordSync(scope, input: SyncRecordInput): Promise<SyncRecord>;
@@ -145,7 +146,7 @@ interface StaleAlertRepository {
 |---|---|---|
 | `refresh-catalog` | daily 03:00 UTC; retry 60 min after a failure | Fetch, validate, apply atomically |
 | `pull-feeds` | every 15 min | Pull each due enabled feed through the system scope into Feed Import |
-| `process-imports` | every 5 min | Start unstarted `processing` imports, fail ones stuck over 10 minutes, remove imports beyond the latest 20 CSV and latest 20 feed imports per pharmacy |
+| `process-imports` | every 5 min | Start unstarted `processing` imports, fail ones stuck over 10 minutes (deleting their temporary file) |
 | `check-stale-data` | every 15 min | Create at most one alert per stale period and queue the email |
 | `retry-emails` (001) | every 5 min | Also retries `stale_alert`, subject to its send guard |
 

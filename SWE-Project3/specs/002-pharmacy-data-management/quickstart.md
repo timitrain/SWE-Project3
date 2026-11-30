@@ -71,13 +71,13 @@ scope created outside `guards.ts` and the system-scope call, or a float function
    discontinued products appear; existing listings show the new presentation and Rx status. Switch the Drug
    Reference fault to unavailable and run the job: catalog unchanged, failure recorded, retry scheduled; saves
    and uploads still validate. Not logged in: asked to log in.
-7. **Isolation (all stories)**: as staff A, request staff B's import ID or file copy: 404. Call any
+7. **Isolation (all stories)**: as staff A, request staff B's import ID: 404. Call any
    admin-only or staff-data route as admin: 403; anonymously: 401. No route accepts a pharmacy ID.
 
 ## Accessibility check (Principle VII)
 
 The e2e suite runs axe-core on every new screen and state (editor with errors and the feed warning, upload
-idle/error/summary/processing/failed, imports history, feed connected and failed, dashboard fresh/out of
+idle/error/summary/processing/failed, feed connected and failed, dashboard fresh/out of
 date/failed feed, preview verified and not verified, catalog results and empty). Then manually, using
 `pharmafind-app/docs/accessibility-checklist.md` (new rows for these screens): complete scenarios 1, 2, 3
 and 4 using only the keyboard; repeat with a screen reader (NVDA or VoiceOver), at 200 percent zoom and 320
