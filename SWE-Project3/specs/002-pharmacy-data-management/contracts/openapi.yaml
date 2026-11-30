@@ -59,7 +59,7 @@ paths:
         '200': { description: Saved. `changed` false when the values were identical (does not count as an update), content: { application/json: { schema: { $ref: '#/components/schemas/ListingSaved' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { description: Catalog ID unknown, $ref: '#/components/responses/Error' }
-        '422': { description: Product is discontinued, $ref: '#/components/responses/Error' }
+        '422': { description: 'Product is discontinued (refused, unless the save sets stock to 0 on an existing listing)', $ref: '#/components/responses/Error' }
   /pharmacy/dashboard:
     get:
       summary: Last successful update, freshness, latest feed attempt and recent imports
@@ -72,7 +72,7 @@ paths:
         '200': { description: Preview, content: { application/json: { schema: { $ref: '#/components/schemas/Preview' } } } }
   /pharmacy/imports:
     get:
-      summary: Past imports (latest 20), newest first
+      summary: Past imports (latest 20 CSV uploads and latest 20 feed pulls), newest first
       responses:
         '200': { description: Imports, content: { application/json: { schema: { type: object, properties: { imports: { type: array, items: { $ref: '#/components/schemas/ImportSummary' } } } } } } }
     post:
@@ -91,7 +91,7 @@ paths:
         '202': { description: Received; processing in the background; poll the import, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
         '409': { description: Another upload is still processing (`import_in_progress`), $ref: '#/components/responses/Error' }
-        '413': { description: Body larger than 4 MB, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
+        '413': { description: 'Body larger than about 4.5 MB: stopped by the hosting platform before it reaches the app (response is not JSON). The upload screen checks the size first and shows the 4 MB whole-file rejection message' }
   /pharmacy/imports/template:
     get:
       summary: CSV template with the header row only (catalog_id,stock,price,pharmacy_id)

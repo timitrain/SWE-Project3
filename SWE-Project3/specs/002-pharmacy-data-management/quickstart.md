@@ -41,12 +41,12 @@ scope created outside `guards.ts` and the system-scope call, or a float function
    add it with stock `12` and price `12.50`: saved, confirmed, dashboard time is now. Edit it to price
    `0.10`: shown as `0.10`. Try stock `-1`, `1.5`, `abc` and prices `0`, `3.999`, `$5`, `1,000.00`: each
    refused naming the field, nothing saved. Try a discontinued product (switch the reference to version 2
-   and run the refresh job first): refused. Save the same values again: success, "no change", last update
+   and run the refresh job first): refused; setting stock `0` on an existing listing of a discontinued product is saved. Save the same values again: success, "no change", last update
    does not move. As `verified2.staff` (feed enabled) the editor shows the replacement warning.
 2. **CSV upload (US2)**: download the template; upload a file with valid rows plus a bad price, an unknown
    ID, a negative stock, a duplicated ID and a missing value: valid rows saved; summary shows accepted and
    rejected counts and one reason per rejected row (row number and column named). Upload a wrong-header file,
-   an empty file, a `.txt`, a file over 4 MB, and a file whose `pharmacy_id` is another pharmacy's: each
+   an empty file, a `.txt`, a file over 4 MB (up to about 4.5 MB the server rejects it; above that the upload screen's size check shows the same message without uploading), and a file whose `pharmacy_id` is another pharmacy's: each
    rejected entirely, nothing changed, last update unchanged. Upload a file whose values all match:
    accepted, nothing changes, last update moves. Upload a file of more than 1,000 rows: "processing" shown,
    leave the page, the summary appears on the dashboard; a second upload meanwhile is refused.
