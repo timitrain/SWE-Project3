@@ -64,14 +64,14 @@ One CSV upload or one feed pull.
 | sizeBytes, totalRows | integer | |
 | rowsAccepted, rowsRejected | integer | Accepted rows that matched existing values count as accepted |
 | rejections | list of `{ row, field, reason, code }` | One per rejected row; whole-file rejections carry a single entry with `row` 0 and the file-level reason. Codes below |
-| storagePath | string \| null | File copy in File Storage; kept when at least one row was accepted, and for any import still processing or failed (so it can be re-uploaded or inspected); null otherwise |
+| storagePath | string \| null | Temporary location of an uploaded CSV in File Storage while it is processed in the background; the file is deleted as soon as the import finishes or fails (FR-009); null otherwise and always null for feed pulls |
 | countsAsUpdate | boolean | True when at least one valid row was accepted (FR-019) |
 | createdAt | instant | |
 
 Rejection codes: `file_unreadable`, `file_type`, `file_too_large`, `file_empty`, `header_invalid`,
 `too_many_rows`, `pharmacy_mismatch`, `column_count`, `missing_field`, `bad_price`, `bad_stock`,
 `bad_catalog_id`, `unknown_product`, `discontinued_product`, `duplicate_in_file`, `feed_unavailable`,
-`feed_refused`. Only the latest 20 CSV imports and the latest 20 feed imports per pharmacy are kept (R-01).
+`feed_refused`. No import history is kept (FR-009): per pharmacy, only the latest finished CSV import and the latest finished feed import are kept, plus a CSV import still processing. When an import finishes or fails, the previous finished import of the same source and its rejections are deleted (R-01).
 
 ### SyncRecord (L3, pharmacy-owned)
 

@@ -37,7 +37,7 @@ redefined; the few additive changes to them are listed in [data-model.md](./data
 
 **Primary Dependencies**: Next.js 16.4.6 App Router and React 19.3.1, `zod` 4, `jose`, Tailwind 4 (all from 001). **No new runtime dependency**: CSV is read by a small strict reader inside Feed Import (the format is fixed and has no quoting, see R-02), and feed credentials are protected with Node `crypto` (AES-256-GCM). `after()` from `next/server` runs the background part of large imports (R-05).
 
-**Storage**: Mock only, as in 001. New in-memory tables (catalog products, catalog refreshes, listings, imports, sync records, feed settings, stale alerts) behind relational-shaped ports; CSV file copies go to 001's in-memory `FileStorage`.
+**Storage**: Mock only, as in 001. New in-memory tables (catalog products, catalog refreshes, listings, imports, sync records, feed settings, stale alerts) behind relational-shaped ports; a large CSV is held in 001's in-memory `FileStorage` only while it is processed, then deleted (no file copies or import history, FR-009).
 
 **Testing**: Vitest (unit, integration, contract, architecture), Playwright and `@axe-core/playwright` (e2e and accessibility), all against mock adapters and the demo clock. No test calls an external system.
 
@@ -97,9 +97,9 @@ pharmafind-app/
 ├── src/
 │   ├── app/
 │   │   ├── portal/pharmacy/
-│   │   │   ├── data/page.tsx                     # + L1 dashboard (last update, feed status, recent imports)
+│   │   │   ├── data/page.tsx                     # + L1 dashboard (last update, feed status, latest CSV and feed import summaries)
 │   │   │   ├── listings/page.tsx                 # + L1 listing editor
-│   │   │   ├── imports/page.tsx                  # + L1 CSV upload, summary, history
+│   │   │   ├── imports/page.tsx                  # + L1 CSV upload and summary
 │   │   │   ├── feed/page.tsx                     # + L1 feed setup
 │   │   │   ├── preview/page.tsx                  # + L1 consumer preview
 │   │   │   └── catalog/page.tsx                  # + L1 catalog search (read-only)
