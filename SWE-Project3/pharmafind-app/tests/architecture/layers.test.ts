@@ -48,6 +48,14 @@ describe('architecture: isolation rules (constitution Principle II)', () => {
     expect(offenders.sort()).toEqual(['src/data/db/memory/unscoped-access.ts', 'src/data/db/ports.ts', 'src/interface/access/guards.ts'].sort());
   });
 
+  it('only src/logic/search and src/logic/listings import the distance helpers (geo.ts)', () => {
+    const offenders = files
+      .filter((f) => !rel(f).startsWith('src/logic/search/') && !rel(f).startsWith('src/logic/listings/'))
+      .filter((f) => /logic\/search\/geo['"]/.test(fs.readFileSync(f, 'utf8')))
+      .map(rel);
+    expect(offenders).toEqual([]);
+  });
+
   it('only Feed Import imports the CSV reader', () => {
     const offenders = files
       .filter((f) => !rel(f).startsWith('src/logic/feed-import/'))
@@ -77,7 +85,8 @@ describe('architecture: isolation rules (constitution Principle II)', () => {
 describe('architecture: exact decimal pricing (constitution Principle V)', () => {
   const priceFiles = sourceFiles(path.join(root, 'src')).filter((f) => {
     const r = rel(f);
-    return r === 'src/shared/money.ts' || r.startsWith('src/logic/feed-import/') || r.startsWith('src/logic/listings/') || r === 'src/interface/http/listing-schemas.ts';
+    // geo.ts holds distances in miles, not prices, so it is not price code
+    return r === 'src/shared/money.ts' || r.startsWith('src/logic/feed-import/') || r.startsWith('src/logic/listings/') || (r.startsWith('src/logic/search/') && !r.endsWith('/geo.ts')) || r === 'src/interface/http/listing-schemas.ts';
   });
 
   it('price code has no parseFloat, toFixed, Math.round or Number() calls', () => {

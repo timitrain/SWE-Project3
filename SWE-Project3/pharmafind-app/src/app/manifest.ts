@@ -4,8 +4,8 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Pharmafind',
     short_name: 'Pharmafind',
-    description: 'Find verified pharmacies (demo).',
-    start_url: '/',
+    description: 'Find medicine at verified pharmacies near you (demo).',
+    start_url: '/pharmacies',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',

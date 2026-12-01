@@ -58,9 +58,7 @@ unscoped repository.
    change keeps the old value and emails the reason. Check the mailbox: rejection and revocation emails
    exist, approval sends none. Switch email to "unavailable", reject a request, switch back, advance the clock 6 minutes, run jobs: the
    email is delivered once.
-5. **Consumer visibility (US5)**: `/pharmacies` (no login) and `GET /api/public/pharmacies` list only verified
-   pharmacies, each with the verified badge; pending and rejected ones never appear; status changes show
-   within 1 to 2 minutes.
+5. **Consumer visibility (US5)**: the public search at `/pharmacies` (no login; feature 003 replaced the interim list and its `GET /api/public/pharmacies`) lists only verified pharmacies, each with the verified badge; pending and rejected ones never appear; status changes show on the next search (the response is never cached). See `specs/003-consumer-search-compare/quickstart.md`.
 6. **Isolation (US6)**: as staff A, request staff B's pharmacy, request or document by ID: always 404 and no
    change; call any `/api/admin/*` route: 403; call pharmacy routes anonymously: 401.
 

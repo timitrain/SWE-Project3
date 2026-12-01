@@ -14,6 +14,7 @@ export interface CatalogProductView {
   strength: string;
   packSize: string;
   prescriptionOnly: boolean;
+  prescriptionLabel: string;
   generalInfo: string;
   status: 'active' | 'discontinued';
 }
@@ -108,7 +109,7 @@ export function CatalogSearch() {
                   <td>{p.dosageForm}</td>
                   <td>{p.strength}</td>
                   <td>{p.packSize}</td>
-                  <td>{p.prescriptionOnly ? 'Prescription only' : 'Over the counter'}</td>
+                  <td>{p.prescriptionLabel}</td>
                   <td>{p.status === 'active' ? 'Active' : 'Discontinued'}</td>
                 </tr>
               ))}

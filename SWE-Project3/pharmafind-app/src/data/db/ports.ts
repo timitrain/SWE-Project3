@@ -184,8 +184,36 @@ export interface PublicPharmacyRow {
   accessibility: Accessibility | null;
 }
 
+/**
+ * Feature 003: one in-stock listing of a verified pharmacy, public fields only (data-model.md PublicListingRow).
+ * There is deliberately no field for a license number, feed setting, import, owner, claimed or pending
+ * accessibility value, or version: the type cannot carry private data.
+ */
+export interface PublicListingRow {
+  pharmacyId: string;
+  name: string;
+  address: Address;
+  phone: string;
+  contactEmail: string | null;
+  location: GeoPoint;
+  /** Administrator-reviewed value only; null when never reviewed. */
+  accessibilityReviewed: Accessibility | null;
+  lastCountingSyncAt: Date | null;
+  firstVerifiedAt: Date | null;
+  catalogId: string;
+  stock: number;
+  priceCents: number;
+}
+
+/** The pharmacy fields of a PublicListingRow without the listing fields (verified pharmacies only). */
+export type PublicPharmacyDetailsRow = Omit<PublicListingRow, 'catalogId' | 'stock' | 'priceCents'>;
+
 export interface PublicDirectory {
   listVerified(): Promise<PublicPharmacyRow[]>;
+  /** Verified pharmacies only, stock above zero, requested products, valid price and location only. */
+  listingsFor(catalogIds: string[]): Promise<PublicListingRow[]>;
+  /** One verified pharmacy, or null when it is not verified or does not exist (indistinguishable). */
+  pharmacy(id: string): Promise<PublicPharmacyDetailsRow | null>;
 }
 
 // ---------- outbox, jobs, audit ----------
@@ -271,6 +299,8 @@ export interface CatalogRepository {
   search(q: string, cursor: string | null, limit: number): Promise<CatalogPage>;
   get(catalogId: string): Promise<CatalogProduct | null>;
   getMany(catalogIds: string[]): Promise<Map<string, CatalogProduct>>;
+  /** Feature 003: active products whose brand or generic name starts with the term, case-insensitively, each once. */
+  matchByNamePrefix(term: string): Promise<CatalogProduct[]>;
   /** ATOMIC: add, update, discontinue (never delete) and reactivate, plus the refresh row. Refresh and seed only. */
   applyRefresh(
     products: Array<Omit<CatalogProduct, 'status' | 'refreshedAt'>>,

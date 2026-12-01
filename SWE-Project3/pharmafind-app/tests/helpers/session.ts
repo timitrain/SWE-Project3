@@ -14,5 +14,7 @@ export const staffNew = () => cookieFor(SEED_ACCOUNTS.newStaff);
 export const staffPending = () => cookieFor(SEED_ACCOUNTS.pendingStaff);
 export const staffVerified = () => cookieFor(SEED_ACCOUNTS.verifiedStaff);
 export const staffVerified2 = () => cookieFor(SEED_ACCOUNTS.verifiedStaff2);
+export const staffVerified3 = () => cookieFor(SEED_ACCOUNTS.verifiedStaff3);
+export const staffVerified4 = () => cookieFor(SEED_ACCOUNTS.verifiedStaff4);
 export const staffRejected = () => cookieFor(SEED_ACCOUNTS.rejectedStaff);
 export const admin = () => cookieFor(SEED_ACCOUNTS.admin);

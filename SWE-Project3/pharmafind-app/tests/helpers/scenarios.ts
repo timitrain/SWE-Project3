@@ -62,3 +62,10 @@ export async function scopeOfStaff(c: Container, staff: Seed): Promise<PharmacyS
 }
 
 export const SEEDED_STAFF_STALE: Seed = 'verifiedStaff2';
+
+/** Seeded verified demo pharmacy by staff login (feature 003 adds verifiedStaff3 and verifiedStaff4). */
+export async function verifiedPharmacyIds(c: Container) {
+  const out: Record<string, string> = {};
+  for (const k of ['verifiedStaff', 'verifiedStaff2', 'verifiedStaff3', 'verifiedStaff4'] as const) out[k] = (await seededPharmacyByStaff(c, k)).id;
+  return out;
+}

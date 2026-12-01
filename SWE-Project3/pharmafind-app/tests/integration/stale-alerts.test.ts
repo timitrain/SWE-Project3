@@ -110,7 +110,8 @@ describe('stale-data alerts (US5, FR-022 to FR-025)', () => {
     c.clock.advanceMinutes(100 * 60);
     await check();
     const to = staleMail().map((m) => m.to).sort();
-    expect(to).toEqual([V1, V2]);
+    // the four verified demo pharmacies (feature 003 added two more); the pending and rejected ones get none
+    expect(to).toEqual([V1, V2, 'verified3.staff@pharmafind.demo', 'verified4.staff@pharmafind.demo'].sort());
   });
 
   it('a never-updated pharmacy is measured from its first verification, including through a resubmission', async () => {
@@ -133,7 +134,9 @@ describe('stale-data alerts (US5, FR-022 to FR-025)', () => {
     c.clock.advanceMinutes(25 * 60);
     await check();
     const mail = staleMail();
-    expect(mail).toHaveLength(2);
+    expect(mail).toHaveLength(4);
+    expect(mail.find((m) => m.to === 'verified3.staff@pharmafind.demo')?.body).toContain('Birch Lane Pharmacy');
+    expect(mail.find((m) => m.to === 'verified4.staff@pharmafind.demo')?.body).toContain('Ridge Road Health');
     expect(mail.find((m) => m.to === V1)?.body).toContain('Main Street Pharmacy');
     expect(mail.find((m) => m.to === V1)?.body).not.toContain('Oak Avenue');
     expect(mail.find((m) => m.to === V2)?.body).toContain('Oak Avenue Drugs');

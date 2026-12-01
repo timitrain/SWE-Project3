@@ -143,13 +143,14 @@ describe('CSV import through Feed Import (US2, FR-004 to FR-011)', () => {
   });
 
   it('scenario 7: only the latest finished CSV import is kept, and no file copy exists', async () => {
+    const storedBefore = c.storage.count();
     const first = await upload(csvOf([['PF-000101', '1', '1.00']]));
     const second = await upload(csvOf([['PF-000101', '2', '2.00']]));
     const scope = await scopeOfStaff(c, 'verifiedStaff');
     const latest = await c.db.dataAccess.latestImports(scope);
     expect(latest.csv.finished?.id).toBe(second.import.id);
     expect(await c.db.dataAccess.getImport(scope, first.import.id)).toBeNull();
-    expect(c.storage.count()).toBe(4); // only the four seeded license documents; no CSV is stored
+    expect(c.storage.count()).toBe(storedBefore); // no CSV is ever stored (only the seeded license documents exist)
   });
 
   it('scenario 8: a file whose values all match still counts as an update', async () => {

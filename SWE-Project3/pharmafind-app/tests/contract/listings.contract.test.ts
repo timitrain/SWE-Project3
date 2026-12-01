@@ -101,9 +101,10 @@ describe('access rules on the listing routes (FR-026, FR-027, FR-029)', () => {
 describe('GET /api/pharmacy/listings', () => {
   it('returns the caller own listings with catalog presentation and the feed flag', async () => {
     const res = await listGet(getRequest('/api/pharmacy/listings', { cookie: await staffVerified2() }));
-    const data = await body<{ listings: Array<{ catalogId: string; price: string; product: { brandName: string } }>; feedEnabled: boolean }>(res);
+    const data = await body<{ listings: Array<{ catalogId: string; price: string; product: { brandName: string; prescriptionLabel: string } }>; feedEnabled: boolean }>(res);
     expect(data.feedEnabled).toBe(true);
     expect(data.listings).toHaveLength(10);
     expect(data.listings.every((l) => /^\d+\.\d\d$/.test(l.price) && l.product.brandName.length > 0)).toBe(true);
+    expect(data.listings.every((l) => ['Prescription only', 'Available without a prescription'].includes(l.product.prescriptionLabel))).toBe(true);
   });
 });

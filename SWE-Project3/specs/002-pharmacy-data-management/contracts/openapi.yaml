@@ -177,6 +177,7 @@ components:
         strength: { type: string }
         packSize: { type: string }
         prescriptionOnly: { type: boolean }
+        prescriptionLabel: { type: string, enum: [Prescription only, Available without a prescription], description: 'The one shared label (feature 003)' }
         generalInfo: { type: string }
         status: { type: string, enum: [active, discontinued] }
     CatalogPage:

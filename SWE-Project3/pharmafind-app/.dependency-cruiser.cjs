@@ -62,6 +62,13 @@ module.exports = {
       to: { path: '^src/logic/feed-import/csv-format\\.ts$' },
     },
     {
+      name: 'geo-only-in-search-and-listings',
+      comment: 'Distance helpers are used only by consumer search and listing code.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: ['^src/logic/search/', '^src/logic/listings/'] },
+      to: { path: '^src/logic/search/geo\\.ts$' },
+    },
+    {
       name: 'composition-only-from-routes',
       comment: 'Composition is imported only by route handlers (and tests).',
       severity: 'error',

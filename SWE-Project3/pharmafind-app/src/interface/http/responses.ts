@@ -19,6 +19,14 @@ const STATUS: Record<ErrorCode, number> = {
   import_failed: 500,
   catalog_unknown: 404,
   product_discontinued: 422,
+  origin_required: 422,
+  address_not_found: 422,
+  compare_too_few: 422,
+  compare_too_many: 422,
+  compare_different_medicine: 422,
+  compare_duplicate: 422,
+  compare_item_unavailable: 422,
+  pharmacy_unavailable: 404,
   internal: 500,
 };
 

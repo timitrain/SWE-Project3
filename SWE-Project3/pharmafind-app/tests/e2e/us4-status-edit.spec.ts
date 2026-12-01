@@ -12,6 +12,12 @@ test.beforeEach(async ({ request }) => {
   await resetDemo(request);
 });
 
+/** The public search (feature 003) from the demo location: the consumer view of which pharmacies are listed. */
+async function publicSearch(request: import('@playwright/test').APIRequestContext) {
+  const res = await request.post('/api/public/search', { data: { term: 'painease', origin: { kind: 'coords', lat: 32.8112, lng: -96.7855 } }, headers: ORIGIN });
+  return res.json();
+}
+
 test('staff see each status in words; a rejected pharmacy shows the reason and can be resubmitted', async ({ page }) => {
   // Rejected: reason shown, resubmit available.
   await loginViaUi(page, 'rejected.staff@pharmafind.demo', DEMO_PASSWORD);
@@ -53,8 +59,8 @@ test('verified staff: contact edit needs a warning confirmation; accessibility-o
   await expect(page.getByTestId('accessibility-public')).toContainText('Yes');
   await expectNoA11yViolations(page, 'status with accessibility change under review');
   // The public list still shows the last reviewed value.
-  const pub = await (await request.get('/api/public/pharmacies')).json();
-  expect(pub.pharmacies.find((p: { name: string }) => p.name === 'Main Street Pharmacy').accessibility).toBe('yes');
+  const pub = await publicSearch(request);
+  expect(pub.pharmacies.find((p: { name: string }) => p.name === 'Main Street Pharmacy').accessibility.state).toBe('yes');
 
   // Contact change: warning and explicit confirmation, then hidden and pending.
   await page.goto('/portal/pharmacy/edit');
@@ -70,7 +76,7 @@ test('verified staff: contact edit needs a warning confirmation; accessibility-o
   await expect(page).toHaveURL(/\/portal\/pharmacy$/);
   await expect(page.getByTestId('verification-status')).toContainText('Pending');
   await expect(page.getByTestId('verification-status')).toContainText(/hidden from consumers/);
-  const pub2 = await (await request.get('/api/public/pharmacies')).json();
+  const pub2 = await publicSearch(request);
   expect(pub2.pharmacies.map((p: { name: string }) => p.name)).not.toContain('Main Street Pharmacy');
 });
 
@@ -91,8 +97,8 @@ test('an administrator reviews an accessibility change: approving publishes the 
   await page.getByRole('radio', { name: 'Approve' }).check();
   await page.getByRole('button', { name: 'Record decision' }).press('Enter');
   await expect(page.getByTestId('decision-done')).toContainText('approved');
-  const pub = await (await request.get('/api/public/pharmacies')).json();
-  expect(pub.pharmacies.find((p: { name: string }) => p.name === 'Main Street Pharmacy').accessibility).toBe('no');
+  const pub = await publicSearch(request);
+  expect(pub.pharmacies.find((p: { name: string }) => p.name === 'Main Street Pharmacy').accessibility.state).toBe('no');
 });
 
 test('a pending pharmacy whose address was not confirmed can correct only the address', async ({ page, request }) => {

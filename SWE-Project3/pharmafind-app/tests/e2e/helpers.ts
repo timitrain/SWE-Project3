@@ -59,3 +59,12 @@ export async function loginViaUi(page: Page, email: string, password: string, pa
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: /Log out/ })).toBeVisible();
 }
+
+/** Opens the search page, uses the demo location (DEMO_MODE) and searches; waits for the results heading. */
+export async function searchDemo(page: Page, term: string): Promise<void> {
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill(term);
+  await page.getByRole('button', { name: 'Use demo location' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /^Results for/ })).toBeVisible();
+}

@@ -137,3 +137,69 @@ describe('mock POS Feed adapter (feature 002)', () => {
     expect(r).toEqual({ kind: 'unavailable', reason: 'timeout' });
   });
 });
+
+describe('mock Directions adapter (feature 003)', () => {
+  const dest = { lat: 32.8101, lng: -96.7902, label: 'Main Street Pharmacy' };
+  const near = { kind: 'coords' as const, lat: 32.812, lng: -96.786 };
+
+  it('builds a plain map link with the destination and the right travel mode, and no key or script', async () => {
+    const { MockDirectionsAdapter } = await import('@/data/adapters/directions/mock');
+    const d = new MockDirectionsAdapter(new FaultInjector());
+    for (const mode of ['driving', 'walking', 'transit'] as const) {
+      const r = await d.getRoute({ origin: near, destination: dest, mode });
+      expect(r.kind).toBe('ok');
+      if (r.kind === 'ok') {
+        const u = new URL(r.value.url);
+        expect(u.origin).toBe('https://www.google.com');
+        expect(u.searchParams.get('travelmode')).toBe(mode);
+        expect(u.searchParams.get('destination')).toBe('32.8101,-96.7902');
+        expect(u.searchParams.get('origin')).toBe('32.812,-96.786');
+        expect(r.value.url).not.toMatch(/key=|<script|javascript:/i);
+        expect(r.value.mode).toBe(mode);
+      }
+    }
+  });
+
+  it('accepts a typed-address (text) origin', async () => {
+    const { MockDirectionsAdapter } = await import('@/data/adapters/directions/mock');
+    const r = await new MockDirectionsAdapter(new FaultInjector()).getRoute({ origin: { kind: 'text', text: '12 Willow Ct, Lakeside, TX 75001' }, destination: dest, mode: 'driving' });
+    expect(r.kind === 'ok' && new URL(r.value.url).searchParams.get('origin')).toBe('12 Willow Ct, Lakeside, TX 75001');
+  });
+
+  it('transit has no route beyond 15 miles but driving and walking do', async () => {
+    const { MockDirectionsAdapter } = await import('@/data/adapters/directions/mock');
+    const d = new MockDirectionsAdapter(new FaultInjector());
+    const far = { kind: 'coords' as const, lat: 30.2747, lng: -97.7404 };
+    expect((await d.getRoute({ origin: far, destination: dest, mode: 'transit' })).kind).toBe('no_match');
+    expect((await d.getRoute({ origin: far, destination: dest, mode: 'driving' })).kind).toBe('ok');
+    expect((await d.getRoute({ origin: far, destination: dest, mode: 'walking' })).kind).toBe('ok');
+    expect((await d.getRoute({ origin: near, destination: dest, mode: 'transit' })).kind).toBe('ok');
+  });
+
+  it('is unavailable (never no_match) when failing or slow', async () => {
+    const { MockDirectionsAdapter } = await import('@/data/adapters/directions/mock');
+    const faults = new FaultInjector(500);
+    const d = new MockDirectionsAdapter(faults);
+    faults.set('directions', 'unavailable');
+    expect((await d.getRoute({ origin: near, destination: dest, mode: 'transit' })).kind).toBe('unavailable');
+    faults.set('directions', 'slow');
+    const r = await callAdapter('directions', 'getRoute', () => d.getRoute({ origin: near, destination: dest, mode: 'driving' }), 30);
+    expect(r).toEqual({ kind: 'unavailable', reason: 'timeout' });
+  });
+});
+
+describe('mock Geocoding adapter consumer test addresses (feature 003)', () => {
+  it('finds each consumer test address and each new pharmacy address, nothing else, and lists only the consumer addresses', async () => {
+    const { CONSUMER_TEST_ADDRESSES, SEEDED_ADDRESSES } = await import('@/data/adapters/geocoding/mock');
+    const geo = new MockGeocodingAdapter(new FaultInjector());
+    for (const c of CONSUMER_TEST_ADDRESSES) expect((await geo.geocode(c.address)).kind).toBe('ok');
+    for (const name of ['88 Birch Ln', '600 Ridge Rd']) {
+      expect(SEEDED_ADDRESSES.some((a) => a.address.line1 === name)).toBe(true);
+    }
+    expect((await geo.geocode({ line1: '1 Nowhere Pl', city: 'Lakeside', state: 'TX', postalCode: '75099' })).kind).toBe('no_match');
+    const known = geo.knownAddresses();
+    expect(known).toHaveLength(CONSUMER_TEST_ADDRESSES.length);
+    expect(known.some((k) => k.address.line1 === '88 Birch Ln')).toBe(false);
+    expect(CONSUMER_TEST_ADDRESSES.filter((c) => c.address.city === 'Lakeside')).toHaveLength(3);
+  });
+});
