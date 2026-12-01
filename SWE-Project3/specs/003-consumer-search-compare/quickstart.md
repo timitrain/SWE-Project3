@@ -18,8 +18,8 @@ npm run dev                    # http://localhost:3000/pharmacies
 Demo data: the catalog and listings from feature 002, plus four verified pharmacies with different properties: `verified.staff`
 (Main Street Pharmacy: wheelchair accessible, fresh), `verified2.staff` (Oak Avenue Drugs: not accessible, 30 hours stale),
 `verified3.staff` (accessibility never reviewed, so no flag) and `verified4.staff` (reviewed accessible, a change to "no"
-awaiting review; farther away). Typed addresses the mock knows: see `src/data/adapters/geocoding/mock.ts` (for example
-`12 Willow Ct, Lakeside, TX 75001`; a far one in another city). No login is needed on `/pharmacies`.
+awaiting review; farther away). Typed addresses the mock knows are shown on the search screen in demo mode (the "Demo help" box) and on `/demo`
+(for example `12 Willow Ct, Lakeside, TX 75001`; a far one in another city). No login is needed on `/pharmacies`.
 
 ## Automated checks
 
@@ -37,7 +37,7 @@ Expected: all green. The architecture tests fail if a public route reads a cooki
 1. **Find medicine (US1)**: open `/pharmacies` not logged in. Search `cetirizine` with a typed address: verified pharmacies with stock above zero, nearest first,
    each with its distance in miles; ties alphabetical. Search `ALLERCLEAR` and `aller`: found, one line per presentation. Search `zzzz` ("no medicine matches, check
    the spelling"), then a discontinued product's name after running the reference v2 refresh (no match), then a medicine nobody stocks ("no pharmacy has it in
-   stock right now", a different message). Search `a`, a 61-character term and `!!!`: refused, no results. Search with no origin: asked for a location. Use "Use my current location" in a browser that allows it.
+   stock right now", a different message). Search `a`, a 61-character term and `!!!`: refused, no results. Search with no origin: asked for a location. Use "Use demo location" (demo mode) to search from inside the city; "Use my current location" with your real position shows the outside-the-area notice. From the home page, the "Find medicine" button opens the search; an installed app opens straight on it.
 2. **Trust (US2)**: each line shows pharmacy name, distance, exact dosage form, strength and pack size, price like `$12.50`, "In stock", the pharmacy's last-updated time, "Verified pharmacy",
    "Prescription only" or "Available without a prescription" and the accessibility note. `Oak Avenue Drugs` shows "Likely out of date" on every line, the others do not. Run the `pull-feeds` job from `/demo`: the stale label goes away on the next search.
    A pharmacy that is pending, rejected or revoked never appears. Revoke one in the admin console: it is gone on the next search. The pharmacist notice is on every screen.

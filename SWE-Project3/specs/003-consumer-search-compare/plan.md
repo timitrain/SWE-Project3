@@ -92,6 +92,8 @@ New and changed files inside the existing `pharmafind-app/` tree (`+` new, `~` c
 pharmafind-app/
 ├── src/
 │   ├── app/
+│   │   ├── page.tsx                              # ~ home page: the public card becomes "Find medicine" and leads to search
+│   │   ├── manifest.ts                           # ~ start_url '/pharmacies', so the installed app opens on search
 │   │   ├── (consumer)/pharmacies/page.tsx        # ~ REPLACED: the interim list becomes the search screen
 │   │   └── api/public/
 │   │       ├── pharmacies/route.ts               # - REMOVED (interim GET list)
@@ -101,7 +103,7 @@ pharmafind-app/
 │   │       └── directions/route.ts               # + POST directions link
 │   ├── presentation/
 │   │   ├── forms/PublicPharmacyList.tsx          # - REMOVED (interim)
-│   │   └── search/                               # + SearchApp, SearchForm, ResultsList, CompareTable, PharmacyDetails, DirectionsPanel, public-api.ts
+│   │   └── search/                               # + SearchApp, SearchForm, ResultsList, CompareTable, PharmacyDetails, DirectionsPanel, DemoSearchHelp (DEMO_MODE only), public-api.ts
 │   ├── interface/http/                           # + public-schemas.ts (request shapes), public-limits.ts (rate limit by source)
 │   ├── logic/
 │   │   ├── search/                               # + search-term.ts, geo.ts, origin-resolver.ts, result-builder.ts, search-service.ts, compare-service.ts, details-service.ts, directions-service.ts
@@ -112,7 +114,7 @@ pharmafind-app/
 │   │   ├── adapters/geocoding/mock.ts            # ~ consumer test addresses added
 │   │   ├── adapters/fault-injection.ts           # ~ 'directions' added
 │   │   └── db/                                   # ~ ports.ts (public projection, catalog prefix match), memory/public-directory.ts, memory/catalog-repository.ts, seed.ts + seed-data.ts (two more verified pharmacies)
-│   ├── shared/                                   # ~ config.ts (public rate limits, page size, compare limits, region), logger.ts (redact location and search fields)
+│   ├── shared/                                   # ~ config.ts (public rate limits, page size, compare limits, region, demo origins), logger.ts (redact location and search fields)
 │   └── composition/container.ts                  # ~ wire the four services and the Directions adapter
 └── tests/                                        # new unit, integration, contract, architecture, e2e and a11y files
 ```
@@ -131,6 +133,9 @@ browser tab and never has to appear in a URL. The interim page and route are del
 | 001 interim page, route and component | `(consumer)/pharmacies/page.tsx` replaced; `api/public/pharmacies/route.ts` and `PublicPharmacyList.tsx` deleted | 001 plan Structure Decision. 001's `public.contract.test.ts`, `us5-public.spec.ts`, `visibility.test.ts` expectations move to the new search, and 001's quickstart scenario 5 is updated |
 | 001 seed | Two more verified pharmacies (`verified3.staff`, `verified4.staff`) with listings and different accessibility values | The demo needs accessible, not accessible, unknown and pending-review accessibility, near and far, fresh and stale |
 | `SessionNav` | Link text "Verified pharmacies" becomes "Find medicine" | The page is now the search |
+| 001 home page (`src/app/page.tsx`) | The "For the public" card says "Find medicine", explains that visitors can search for a medicine near them without an account, and its button "Find medicine" leads to `/pharmacies` | The home page still described the interim verified-pharmacy list |
+| PWA manifest (`src/app/manifest.ts`) | `start_url` becomes `/pharmacies` (`scope` stays `/`) | An installed app should open on search, the product's main purpose; staff and administrators still reach their pages from the navigation |
+| Demo aids (DEMO_MODE only) | The search screen shows a `DemoSearchHelp` box: the typed addresses the Geocoding mock knows, offered as suggestions for the address field, and a "Use demo location" button that fills the origin with fixed coordinates inside the demo city. `/demo` lists the same addresses. Both are absent when `DEMO_MODE` is off | Arbitrary typed addresses are unknown to the mock, and a real "current location" is far outside the fictional city, so without these the demo would show only "address not found" or the outside-the-area notice (research R-15) |
 
 ## Complexity Tracking
 

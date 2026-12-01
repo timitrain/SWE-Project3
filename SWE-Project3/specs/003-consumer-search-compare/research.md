@@ -202,7 +202,13 @@ fault injection, demo controls, PWA shell) are reused and not repeated.
   (reviewed "yes" with a pending change to "no" under review, farther away), each with listings of the common demo medicines including one at
   stock 0. With the existing two, the demo has fresh and stale data, accessible, not accessible, unknown and pending-review accessibility, near and far.
   `/demo` gains the Directions fault toggle; the "run jobs" list is unchanged. The 300-pharmacy data is generated in the test only.
-- **Rationale**: Every acceptance scenario can be shown in minutes without waiting a day.
+- **Demo aids (DEMO_MODE only)**: the browser's real current location is far outside the fictional city, and typed addresses work only if
+  the Geocoding mock knows them. So when `DEMO_MODE` is on, the search screen shows a `DemoSearchHelp` box with (a) the known test
+  addresses as suggestions for the address field and (b) a "Use demo location" button that supplies fixed coordinates inside the city
+  (from config, sent as a normal `coords` origin, so the server path is the same as real current location). Nothing is stored and
+  nothing extra is logged. `/demo` lists the same addresses. With `DEMO_MODE` off, neither appears and "Use my current location" is the
+  only location shortcut.
+- **Rationale**: Every acceptance scenario can be shown in minutes without waiting a day, from any computer, without knowing the mock's address table.
 
 ## R-16: Wording of the pharmacist notice
 
