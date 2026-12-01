@@ -49,7 +49,7 @@ redefined; the few additive changes to them are listed in [data-model.md](./data
 
 **Constraints**: Request bodies about 4.5 MB on Vercel, so CSV files are at most 4 MB (decision R-01); no background workers, so every CSV is processed inside its upload request (R-05) and scheduled work runs from job entry points; Vercel Hobby cron runs at most daily, so the demo "run jobs now" control drives the faster schedules; no secrets in the repository; one new environment variable, `FEED_SECRET`.
 
-**Scale/Scope**: Demo scale: a few pharmacies, a catalog of about 40 products, files up to 10,000 rows. About 6 new staff screens, 15 new REST operations, 2 new adapters, 4 new jobs.
+**Scale/Scope**: Demo scale: a few pharmacies, a catalog of about 40 products, files up to 10,000 rows. About 6 new staff screens, 15 new REST operations, 2 new adapters, 3 new jobs.
 
 ## Constitution Check
 
@@ -92,7 +92,7 @@ New and changed files inside the existing `pharmafind-app/` tree (paths from 001
 
 ```text
 pharmafind-app/
-├── vercel.json                                   # ~ four new cron entries
+├── vercel.json                                   # ~ three new cron entries
 ├── .env.example                                  # ~ FEED_SECRET
 ├── src/
 │   ├── app/
@@ -110,7 +110,7 @@ pharmafind-app/
 │   ├── presentation/forms/                       # + ListingEditor, ImportUpload, ImportSummary, FeedSetup, Dashboard, Preview, CatalogSearch
 │   ├── interface/http/                           # ~ multipart CSV reader (size and type check only), money-string schemas
 │   ├── logic/                                    # L3
-│   │   ├── feed-import/                          # + csv-format.ts, row-validation.ts, feed-import-service.ts, import-processor.ts
+│   │   ├── feed-import/                          # + csv-format.ts, row-validation.ts, feed-import-service.ts, import-commit.ts
 │   │   ├── listings/                             # + listing-service.ts, consumer-view.ts (shared with 003)
 │   │   ├── catalog/                              # + catalog-service.ts, refresh-service.ts
 │   │   ├── feed/                                 # + feed-settings-service.ts, feed-puller.ts

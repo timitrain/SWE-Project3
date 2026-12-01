@@ -92,11 +92,11 @@ interface PharmacyDataAccess {
   // imports
   commitImport(scope, result: {                     // ATOMIC: creates the finished import + listings + sync record (+ cancels pending alert)
     import: NewImport; rows: { catalogId; stock; priceCents }[]; patch: ImportResultPatch; sync: SyncRecordInput }): Promise<Import>;
-  recordFailedImport(scope, info: NewImport & { reason }): Promise<Import>;   // listings unchanged
-  latestImports(scope): Promise<{ csv: Import | null; feed: Import | null }>;
+  recordFailedImport(scope, info: NewImport & { reason }): Promise<Import>;   // listings unchanged; replaces only the previous failed import of the source
+  latestImports(scope): Promise<{ csv: { finished: Import | null; failed: Import | null }; feed: { finished: Import | null; failed: Import | null } }>;
   getImport(scope, importId): Promise<Import | null>;         // only kept imports are found
-  // No import history (FR-009): commitImport and recordFailedImport also delete the previous import of the
-  // same source in the same atomic call. There is no import list, no file storage and no file download.
+  // No import history (FR-009): commitImport deletes the previous finished and failed imports of its source, and recordFailedImport
+  // deletes only the previous failed one, in the same atomic call. There is no import list, no file storage and no file download.
   // sync records
   latestCountingSync(scope): Promise<SyncRecord | null>;
   recordSync(scope, input: SyncRecordInput): Promise<SyncRecord>;

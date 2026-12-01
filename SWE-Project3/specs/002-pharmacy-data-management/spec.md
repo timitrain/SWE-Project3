@@ -19,7 +19,7 @@
 
 ### Session 2026-11-30
 
-- Q: Should Pharmafind keep a history of past imports and copies of imported files for staff to view or download? → A: No. Only the summary of the most recent finished CSV upload and the most recent finished feed pull are kept, each replaced by the next import from the same source. Files are held only while being processed and then deleted; there is no past-imports list and no file download.
+- Q: Should Pharmafind keep a history of past imports and copies of imported files for staff to view or download? → A: No. Only the summary of the most recent finished CSV upload and the most recent finished feed pull are kept, each replaced by the next finished import from the same source; a failed attempt is shown beside the last finished summary and does not replace it. Files are never stored; there is no past-imports list and no file download.
 - Q: Should large CSV files still be processed in the background with a "processing" state? → A: No. Every file within the size and row limits is checked and saved during the upload itself, and the summary is shown on the upload screen when it finishes. There is no background processing, no "processing" state and no one-upload-at-a-time lock; two uploads at the same time are each applied whole, and for a product in both the later one stands.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -64,8 +64,8 @@ A manager who already uses an inventory system exports a CSV file in Pharmafind'
 6. **Given** products the pharmacy lists that are not in the uploaded file, **When** the import finishes, **Then** those listings are unchanged.
 7. **Given** an import that accepted at least one valid row, **When** the import finishes, **Then** its summary is shown (on the upload screen or the dashboard) until the next upload replaces it, no copy of the file is kept, and the last successful update time moves to now.
 8. **Given** a conforming file whose valid rows all match what is already saved, **When** staff upload it, **Then** nothing in the listings changes, the summary shows the rows as accepted, and the last successful update time still moves to now.
-9. **Given** a small file, **When** staff upload it, **Then** the summary is shown on the upload screen as soon as it is processed.
-10. **Given** a larger conforming file within the size and row limits, **When** staff upload it, **Then** the screen says in text that the file is being checked, and the summary appears on the upload screen when it finishes; there is no background "processing" state.
+9. **Given** a small file (for example a few dozen rows), **When** staff upload it, **Then** the summary is shown on the upload screen as soon as it is processed.
+10. **Given** a file near the 10,000-row limit, **When** staff upload it, **Then** the screen says in text that the file is being checked, and the summary appears on the upload screen when it finishes; there is no background "processing" state.
 11. **Given** a system problem while a file is being checked or saved (not bad rows), **When** it happens, **Then** no listing is changed, the manager is told that nothing was changed and that the file can be uploaded again, and the last successful update time is unchanged.
 12. **Given** two CSV uploads for the same pharmacy at nearly the same time, **When** both finish, **Then** each is applied whole (never half), and for a product in both files the one saved later stands.
 
@@ -191,7 +191,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - **FR-008a**: Every conforming file within the size and row limits MUST be checked and saved during the upload itself; there MUST NOT be background processing or a "processing" state. While an upload is being checked, the screen MUST say so in text.
 - **FR-008b**: Each import MUST be applied whole or not at all, and the last successful update time MUST move only when an import is saved. Two uploads at the same time MUST each be applied whole; for a product in both, the one saved later stands.
 - **FR-008c**: If a system problem (not bad rows) stops an import, the system MUST NOT change any listing: the import MUST be shown as "failed", the manager MUST be told that nothing was changed, and the manager MUST be able to upload the file again.
-- **FR-009**: The system MUST NOT keep an import history or copies of imported files. For each pharmacy it MUST keep only the summary of the most recent finished CSV upload and of the most recent finished feed pull (plus any upload still being processed), each replaced when the next import from the same source finishes. An uploaded file MUST be held only while it is being processed and then deleted. The system does not offer undoing an import; a mistake is corrected by uploading a corrected file.
+- **FR-009**: The system MUST NOT keep an import history or copies of imported files. For each pharmacy it MUST keep only the summary of the most recent finished CSV upload and of the most recent finished feed pull and, for each source, the most recent failed attempt (FR-008c) until the next import of that source finishes. A finished import replaces the previous finished one of its source. An uploaded file MUST be read from the upload request and discarded when the request ends; it is never stored. The system does not offer undoing an import; a mistake is corrected by uploading a corrected file.
 - **FR-010**: Products the pharmacy lists that are absent from the file MUST NOT be changed or removed.
 - **FR-011**: A file that identifies a pharmacy other than the logged-in staff member's pharmacy MUST be rejected entirely.
 
@@ -286,7 +286,6 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - Each catalog product is one exact presentation (dosage form, strength and pack size). A listing never changes or overrides the product's presentation; a different pack size is a different catalog product.
 - This feature supplies one pharmacy-level last successful update time. Consumer search shows that time on every result from the pharmacy and labels all of them out of date when it is more than 24 hours old.
 - The product catalog and its nightly refresh from the drug reference are owned by this feature (User Story 6). Consumer search reads product data from this catalog.
-- Each catalog product is one exact presentation (dosage form, strength and pack size). A different pack size or strength is a different catalog product.
 - The time of the nightly refresh and the retry interval after a failed refresh are for planning.
 - The initial release covers a single city or region, as set out in the baseline requirements.
 - External systems (the POS feed, the email service) are accessed through replaceable adapters that fail gracefully, per the project constitution.
