@@ -8,6 +8,7 @@ export interface AppConfig {
   sessionSecret: string;
   codePepper: string;
   cronSecret: string;
+  feedSecret: string;
   seedPassword: string;
   sessionHours: number;
   codeTtlMinutes: number;
@@ -19,6 +20,13 @@ export interface AppConfig {
   geocodeRetryMinutes: number;
   emailRetryMinutes: number;
   adapterTimeoutMs: number;
+  /** Feature 002 (data-model.md "Additive changes to feature 001" AppConfig). */
+  maxCsvBytes: number;
+  maxCsvRows: number;
+  feedMinIntervalMinutes: number;
+  feedMaxIntervalMinutes: number;
+  catalogRetryMinutes: number;
+  staleHours: number;
   rateLimit: {
     windowSeconds: number;
     signup: number;
@@ -30,7 +38,7 @@ export interface AppConfig {
 
 const MB = 1024 * 1024;
 
-export const defaultConfig: Omit<AppConfig, 'sessionSecret' | 'codePepper' | 'cronSecret'> = {
+export const defaultConfig: Omit<AppConfig, 'sessionSecret' | 'codePepper' | 'cronSecret' | 'feedSecret'> = {
   demoMode: false,
   adapterMode: 'mock',
   seedPassword: 'Demo-Pass1!',
@@ -44,6 +52,12 @@ export const defaultConfig: Omit<AppConfig, 'sessionSecret' | 'codePepper' | 'cr
   geocodeRetryMinutes: 15,
   emailRetryMinutes: 5,
   adapterTimeoutMs: 3000,
+  maxCsvBytes: 4 * MB,
+  maxCsvRows: 10_000,
+  feedMinIntervalMinutes: 15,
+  feedMaxIntervalMinutes: 1440,
+  catalogRetryMinutes: 60,
+  staleHours: 24,
   rateLimit: { windowSeconds: 600, signup: 10, codeRequest: 10, codeGuess: 30, login: 30 },
 };
 
@@ -64,6 +78,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     sessionSecret: requireSecret(env, 'SESSION_SECRET', 32),
     codePepper: requireSecret(env, 'CODE_PEPPER', 32),
     cronSecret: requireSecret(env, 'CRON_SECRET', 8),
+    feedSecret: requireSecret(env, 'FEED_SECRET', 32),
     seedPassword: env.DEMO_SEED_PASSWORD && env.DEMO_SEED_PASSWORD.length > 0 ? env.DEMO_SEED_PASSWORD : defaultConfig.seedPassword,
   };
   return { ...base, ...overrides, rateLimit: { ...base.rateLimit, ...(overrides.rateLimit ?? {}) } };

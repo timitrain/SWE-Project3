@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const schema = z
-  .object({ adapter: z.enum(['email', 'license-check', 'geocoding']), mode: z.enum(['none', 'unavailable', 'slow']) })
+  .object({ adapter: z.enum(['email', 'license-check', 'geocoding', 'drug-reference', 'pos-feed']), mode: z.enum(['none', 'unavailable', 'slow']) })
   .strict();
 
 /** POST /api/demo/faults: set a mock adapter's fault mode (DEMO_MODE only). GET lists current modes. */

@@ -36,4 +36,20 @@ describe('architecture: route guards', () => {
     for (const r of all.filter((x) => x.rel.startsWith('demo/'))) expect(fs.readFileSync(r.file, 'utf8')).toMatch(/assertDemoMode\(/);
     for (const r of all.filter((x) => x.rel.startsWith('cron/'))) expect(fs.readFileSync(r.file, 'utf8')).toMatch(/assertCronSecret\(/);
   });
+
+  it('feature 002 staff routes never take a pharmacy ID from the path, query or body (FR-026)', () => {
+    const scoped = all.filter((r) => /^(catalog|pharmacy\/(listings|dashboard|preview|feed|imports))/.test(r.rel));
+    expect(scoped.length).toBeGreaterThanOrEqual(9);
+    for (const r of scoped) {
+      const text = fs.readFileSync(r.file, 'utf8');
+      expect(text, r.rel).toMatch(/guards\.requireStaff\(/);
+      expect(text, r.rel).not.toMatch(/pharmacyId/);
+      expect(r.rel, r.rel).not.toMatch(/\[pharmacyId\]/);
+    }
+  });
+
+  it('the removed processing job and per-import file download routes do not exist (FR-008a, FR-009)', () => {
+    expect(all.some((r) => /imports\/\[importId\]\/file/.test(r.rel))).toBe(false);
+    expect(all.some((r) => /imports\/route\.ts$/.test(r.rel) && /after\(/.test(fs.readFileSync(r.file, 'utf8')))).toBe(false);
+  });
 });

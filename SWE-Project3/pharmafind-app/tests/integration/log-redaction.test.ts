@@ -83,3 +83,30 @@ describe('log redaction across the main flows', () => {
     expect(c.logLines.join('')).not.toContain('Nowhere');
   });
 });
+
+describe('feed credential redaction (FR-012a)', () => {
+  it('a feed access key never reaches a log line, import summary, error or API response', async () => {
+    const { scopeOfStaff } = await import('../helpers/scenarios');
+    const { PUT: feedPut } = await import('@/app/api/pharmacy/feed/route');
+    const { cookieFor } = await import('../helpers/session');
+    const secret = 'LEAK-CANARY-KEY-7788';
+    const cookie = await cookieFor('pending.staff@pharmafind.demo');
+    const responses: string[] = [];
+    for (const address of ['https://pos.demo/feeds/lakeside', 'https://pos.demo/feeds/refuses-key', 'https://pos.demo/feeds/never-answers']) {
+      const res = await feedPut(jsonRequest('PUT', '/api/pharmacy/feed', { address, intervalMinutes: 60, credential: secret }, { cookie }));
+      responses.push(await res.text());
+    }
+    // a pull with the key stored, a failing pull, and a pull of non-conforming data
+    const scope = await scopeOfStaff(c, 'pendingStaff');
+    await c.feedSettings.connect(scope, { address: 'https://pos.demo/feeds/lakeside', intervalMinutes: 60, credential: secret });
+    await c.scheduler.runJob('pull-feeds');
+    c.faults.set('pos-feed', 'unavailable');
+    c.clock.advanceMinutes(61);
+    await c.scheduler.runJob('pull-feeds');
+    c.faults.set('pos-feed', 'none');
+    const stored = await c.db.dataAccess.getFeedSettings(scope);
+    const imports = await c.db.dataAccess.latestImports(scope);
+    const everything = [...stdout, ...c.logLines, ...responses, JSON.stringify(imports), JSON.stringify(await c.feedSettings.get(scope)), JSON.stringify(await c.dashboard.dashboard(scope)), JSON.stringify(stored)].join(' | ');
+    expect(everything).not.toContain(secret);
+  });
+});

@@ -28,6 +28,7 @@ export default defineConfig({
       SESSION_SECRET: 'e2e-session-secret-not-for-production-0123456789',
       CODE_PEPPER: 'e2e-code-pepper-not-for-production-0123456789',
       CRON_SECRET: 'e2e-cron-secret-not-for-production',
+      FEED_SECRET: 'e2e-feed-secret-not-for-production-0123456789',
       DEMO_SEED_PASSWORD: 'Demo-Pass1!',
       NODE_ENV: 'production',
     },

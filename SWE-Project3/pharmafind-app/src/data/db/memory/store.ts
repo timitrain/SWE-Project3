@@ -1,4 +1,11 @@
 import type {
+  CatalogProduct,
+  CatalogRefresh,
+  FeedSettings,
+  Import,
+  Listing,
+  StaleAlert,
+  SyncRecord,
   Account,
   AuditEntry,
   JobType,
@@ -24,6 +31,14 @@ export class MemoryStore {
   notifications = new Map<string, Notification>();
   jobs = new Map<JobType, ScheduledJob>();
   audit: AuditEntry[] = [];
+  // feature 002
+  catalog = new Map<string, CatalogProduct>();
+  catalogRefreshes: CatalogRefresh[] = [];
+  listings = new Map<string, Listing>();
+  imports = new Map<string, Import>();
+  syncRecords: SyncRecord[] = [];
+  feeds = new Map<string, FeedSettings>();
+  staleAlerts = new Map<string, StaleAlert>();
 
   clear(): void {
     this.accounts.clear();
@@ -34,6 +49,13 @@ export class MemoryStore {
     this.notifications.clear();
     this.jobs.clear();
     this.audit = [];
+    this.catalog.clear();
+    this.catalogRefreshes = [];
+    this.listings.clear();
+    this.imports.clear();
+    this.syncRecords = [];
+    this.feeds.clear();
+    this.staleAlerts.clear();
   }
 }
 

@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 export type LogLevel = 'info' | 'warn' | 'error';
 export type LogSink = (line: string) => void;
 
-const REDACT_KEYS = /pass(word)?|secret|pepper|token|authorization|cookie|^code$|codehash|^body$|content|bytes|hash$|session/i;
+const REDACT_KEYS = /pass(word)?|secret|pepper|token|authorization|cookie|^code$|codehash|^body$|content|bytes|hash$|session|credential|accesskey|cipher/i;
 
 export function shortHash(id: string): string {
   return createHash('sha256').update(id).digest('hex').slice(0, 10);

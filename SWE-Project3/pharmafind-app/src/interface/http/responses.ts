@@ -15,6 +15,10 @@ const STATUS: Record<ErrorCode, number> = {
   bad_code: 400,
   email_not_sent: 502,
   unsupported_media: 415,
+  no_pharmacy: 409,
+  import_failed: 500,
+  catalog_unknown: 404,
+  product_discontinued: 422,
   internal: 500,
 };
 

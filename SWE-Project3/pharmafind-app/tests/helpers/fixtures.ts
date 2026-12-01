@@ -30,3 +30,27 @@ export function registrationForm(over: Partial<{
   if (file) f.set('licenseDocument', new File([file.bytes as BlobPart], file.name, { type: file.type }));
   return f;
 }
+
+/** CSV text in Pharmafind's standard format (feature 002). Pass rows as arrays of cell text, used exactly as written. */
+export function csvOf(rows: string[][], header = 'catalog_id,stock,price'): string {
+  return [header, ...rows.map((r) => r.join(','))].join('\n') + '\n';
+}
+
+/** A File for the multipart upload route. */
+export function csvFile(text: string | Uint8Array, name = 'stock.csv', type = 'text/csv'): File {
+  return new File([text as BlobPart], name, { type });
+}
+
+export function uploadForm(file: File | null): FormData {
+  const f = new FormData();
+  if (file) f.set('file', file);
+  return f;
+}
+
+/** `count` valid rows using catalog IDs PF-000101.. (needs a catalog that holds them). */
+export function bigCsv(count: number, ids: string[]): string {
+  const rows: string[][] = [];
+  for (let i = 0; i < count; i++) rows.push([ids[i % ids.length] ?? 'PF-000101', String(i % 50), '1.25']);
+  // duplicates would be rejected, so keep only one row per ID for the first ids.length rows
+  return csvOf(rows);
+}

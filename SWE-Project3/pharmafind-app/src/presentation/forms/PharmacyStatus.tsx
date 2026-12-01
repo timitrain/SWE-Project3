@@ -129,6 +129,9 @@ export function PharmacyStatus() {
             Edit contact details or accessibility
           </Link>
         ) : null}
+        <Link href="/portal/pharmacy/data" className="pf-btn pf-btn-secondary">
+          Manage stock and prices
+        </Link>
         {own.canResubmit ? (
           <Link href="/portal/pharmacy/resubmit" className="pf-btn">
             Correct details and resubmit

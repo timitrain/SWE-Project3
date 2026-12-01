@@ -16,6 +16,12 @@ const PAGES = [
   '/admin/requests',
   '/portal/pharmacy',
   '/portal/pharmacy/register',
+  '/portal/pharmacy/catalog',
+  '/portal/pharmacy/listings',
+  '/portal/pharmacy/imports',
+  '/portal/pharmacy/feed',
+  '/portal/pharmacy/data',
+  '/portal/pharmacy/preview',
   '/demo',
   '/demo/mailbox',
 ];
@@ -62,6 +68,55 @@ test('axe: every administrator page in each state', async ({ page }) => {
 test('@mobile every public page reflows at 320 px without horizontal scrolling and passes axe', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   for (const path of ['/', '/pharmacies', '/portal/signup', '/portal/login', '/admin/login', '/portal/pharmacy/register']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow, `horizontal overflow on ${path}`).toBeLessThanOrEqual(1);
+    await expectNoA11yViolations(page, `${path} at 320px`);
+  }
+});
+
+// ---------- feature 002: pharmacy data screens ----------
+const DATA_PAGES = ['/portal/pharmacy/data', '/portal/pharmacy/listings', '/portal/pharmacy/imports', '/portal/pharmacy/feed', '/portal/pharmacy/preview', '/portal/pharmacy/catalog'];
+
+test('axe: every pharmacy data screen when logged in, with the data navigation in text and a visible current page', async ({ page }) => {
+  await loginViaUi(page, 'verified2.staff@pharmafind.demo', DEMO_PASSWORD);
+  for (const path of DATA_PAGES) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const nav = page.getByTestId('data-nav');
+    await expect(nav).toBeVisible();
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(nav.locator('[aria-current="page"]')).toContainText('current page');
+    await expectNoA11yViolations(page, `${path} (logged in)`);
+  }
+});
+
+test('state labels are present as text: Fresh, Out of date, Failed, Accepted, Rejected, Discontinued', async ({ page, request }) => {
+  await loginViaUi(page, 'verified2.staff@pharmafind.demo', DEMO_PASSWORD);
+  await page.goto('/portal/pharmacy/data');
+  await expect(page.getByTestId('freshness')).toContainText('Out of date'); // the seeded pharmacy is 30 hours stale
+  await request.post('/api/demo/jobs/run', { data: { job: 'pull-feeds' }, headers: { Origin: 'http://localhost:3100' } });
+  await page.reload();
+  await expect(page.getByTestId('freshness')).toContainText('Fresh');
+  await expect(page.getByTestId('import-feed')).toContainText('Accepted');
+  await page.goto('/portal/pharmacy/imports');
+  await page.getByLabel(/CSV file in the Pharmafind standard format/).setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('a,b\n1,2\n') });
+  await page.getByRole('button', { name: /Upload and check/ }).click();
+  await expect(page.getByTestId('import-result')).toContainText('Rejected');
+  await request.post('/api/demo/reference', { data: { version: 2 }, headers: { Origin: 'http://localhost:3100' } });
+  await request.post('/api/demo/jobs/run', { data: { job: 'refresh-catalog' }, headers: { Origin: 'http://localhost:3100' } });
+  await page.goto('/portal/pharmacy/catalog');
+  await page.getByLabel(/Search by brand name/).fill('cetirex');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('catalog-table')).toContainText('Discontinued');
+  await expectNoA11yViolations(page, 'catalog with a discontinued product');
+});
+
+test('@mobile the pharmacy data screens reflow at 320 px without horizontal page scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await loginViaUi(page, 'verified.staff@pharmafind.demo', DEMO_PASSWORD);
+  for (const path of DATA_PAGES) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

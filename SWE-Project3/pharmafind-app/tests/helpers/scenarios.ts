@@ -1,3 +1,5 @@
+import type { PharmacyScope } from '@/data/db/ports';
+import { REFERENCE_VERSIONS, type ReferenceVersion } from '@/data/adapters/drug-reference/fixtures';
 import type { Container } from '@/composition/container';
 import { SEED_ACCOUNTS } from '@/data/db/seed';
 import { KNOWN_ADDRESS, KNOWN_LICENSE, PDF_BYTES } from './fixtures';
@@ -42,3 +44,21 @@ export async function seededPharmacyByStaff(c: Container, staff: Seed) {
 }
 
 export const idOf = async (c: Container, email: string) => (await c.db.accounts.findByEmail(email))!.id;
+
+// ---------- feature 002 ----------
+
+/** Loads the catalog directly from a reference fixture version (bypasses the refresh service). */
+export async function loadCatalog(c: Container, version: ReferenceVersion = 1) {
+  const now = c.clock.now();
+  return c.db.catalog.applyRefresh(REFERENCE_VERSIONS[version], { id: c.ids.next('ref'), startedAt: now, finishedAt: now });
+}
+
+/** An audited system scope for a seeded pharmacy's staff (as the feed puller obtains it). */
+export async function scopeOfStaff(c: Container, staff: Seed): Promise<PharmacyScope> {
+  const pharmacy = await seededPharmacyByStaff(c, staff);
+  const scope = await c.db.unscoped.forActor('system:test').scopeFor(pharmacy.id);
+  if (!scope) throw new Error('no scope');
+  return scope;
+}
+
+export const SEEDED_STAFF_STALE: Seed = 'verifiedStaff2';

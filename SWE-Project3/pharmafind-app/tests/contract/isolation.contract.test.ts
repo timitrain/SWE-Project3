@@ -135,3 +135,42 @@ describe('cross-pharmacy attempts reveal nothing and change nothing (FR-025, SC-
     expect([one.pharmacy?.name, two.pharmacy?.name, three.pharmacy?.name]).toEqual(['Main Street Pharmacy', 'Oak Avenue Drugs', 'Harbor Health Pharmacy']);
   });
 });
+
+// ---------- feature 002: listings (US1, SC-009) ----------
+import { GET as listingsGet } from '@/app/api/pharmacy/listings/route';
+import { PUT as listingsPut } from '@/app/api/pharmacy/listings/[catalogId]/route';
+
+describe('feature 002: staff A can never read or change staff B listings', () => {
+  it('only own listings are returned, and a client-supplied pharmacy ID is refused with no effect', async () => {
+    const a = await staffVerified();
+    const b = await staffVerified2();
+    const bBefore = await body<{ listings: Array<{ catalogId: string; stock: number; price: string }> }>(await listingsGet(getRequest('/api/pharmacy/listings', { cookie: b })));
+    const aList = await body<{ listings: Array<{ catalogId: string }> }>(await listingsGet(getRequest('/api/pharmacy/listings', { cookie: a })));
+    expect(aList.listings).toHaveLength(8);
+    const bOnly = bBefore.listings.find((l) => l.catalogId === 'PF-000117')!;
+    expect(aList.listings.map((l) => l.catalogId)).not.toContain('PF-000117');
+    const res = await listingsPut(jsonRequest('PUT', '/api/pharmacy/listings/PF-000117', { stock: '1', price: '1.00', pharmacyId: bBefore.listings.length ? 'x' : 'y' }, { cookie: a }), params({ catalogId: 'PF-000117' }));
+    expect(res.status).toBe(422);
+    // A's own save for a product B lists creates A's listing only; B's row is untouched
+    const own = await listingsPut(jsonRequest('PUT', '/api/pharmacy/listings/PF-000117', { stock: '1', price: '1.00' }, { cookie: a }), params({ catalogId: 'PF-000117' }));
+    expect(own.status).toBe(200);
+    const bAfter = await body<{ listings: Array<{ catalogId: string; stock: number; price: string }> }>(await listingsGet(getRequest('/api/pharmacy/listings', { cookie: b })));
+    expect(bAfter.listings.find((l) => l.catalogId === 'PF-000117')).toEqual(bOnly);
+  });
+});
+
+// ---------- feature 002: dashboard and preview (US4, SC-009) ----------
+import { GET as dashGet } from '@/app/api/pharmacy/dashboard/route';
+import { GET as prevGet } from '@/app/api/pharmacy/preview/route';
+
+describe('feature 002: staff A never sees B dashboard or preview', () => {
+  it('each caller gets only their own pharmacy, whatever the request carries', async () => {
+    const a = await body<{ pharmacyId: string }>(await dashGet(getRequest('/api/pharmacy/dashboard', { cookie: await staffVerified() })));
+    const b = await body<{ pharmacyId: string }>(await dashGet(getRequest('/api/pharmacy/dashboard', { cookie: await staffVerified2() })));
+    expect(a.pharmacyId).not.toBe(b.pharmacyId);
+    const guess = await body<{ pharmacyId: string }>(await dashGet(getRequest(`/api/pharmacy/dashboard?pharmacyId=${b.pharmacyId}&id=${b.pharmacyId}`, { cookie: await staffVerified() })));
+    expect(guess.pharmacyId).toBe(a.pharmacyId);
+    const pa = await body<{ listings: unknown[] }>(await prevGet(getRequest(`/api/pharmacy/preview?pharmacyId=${b.pharmacyId}`, { cookie: await staffVerified() })));
+    expect(pa.listings).toHaveLength(8);
+  });
+});

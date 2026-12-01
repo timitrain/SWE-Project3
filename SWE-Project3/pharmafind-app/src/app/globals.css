@@ -167,3 +167,20 @@ body {
     transition: none !important;
   }
 }
+
+/* Data tables (feature 002): real tables with headers; text carries every state (no colour-only meaning). */
+.pf-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.pf-table th,
+.pf-table td {
+  border-bottom: 1px solid var(--pf-border);
+  padding: 0.5rem;
+  vertical-align: top;
+}
+.pf-table thead th {
+  background: var(--pf-surface);
+  border-top: 1px solid var(--pf-border);
+}

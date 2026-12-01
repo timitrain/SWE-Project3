@@ -37,7 +37,10 @@ export function SessionNav() {
       {session?.role === 'admin' ? (
         <Link href="/admin/requests">Review requests</Link>
       ) : session?.role === 'staff' ? (
-        <Link href="/portal/pharmacy">My pharmacy</Link>
+        <>
+          <Link href="/portal/pharmacy">My pharmacy</Link>
+          <Link href="/portal/pharmacy/data">Data</Link>
+        </>
       ) : (
         <>
           <Link href="/portal/login">Pharmacy staff log in</Link>

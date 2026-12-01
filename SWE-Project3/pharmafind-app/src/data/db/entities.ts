@@ -133,8 +133,8 @@ export interface LicenseDocument {
   uploadedAt: Date;
 }
 
-export type NotificationType = 'security_code' | 'rejection' | 'revocation' | 'accessibility_rejection';
-export type NotificationStatus = 'pending' | 'sent' | 'failed';
+export type NotificationType = 'security_code' | 'rejection' | 'revocation' | 'accessibility_rejection' | 'stale_alert';
+export type NotificationStatus = 'pending' | 'sent' | 'failed' | 'cancelled';
 
 export interface Notification {
   id: string;
@@ -147,11 +147,19 @@ export interface Notification {
   nextAttemptAt: Date | null;
   relatedRequestId: string | null;
   relatedCodeId: string | null;
+  /** Set for `stale_alert` notifications (feature 002). */
+  relatedAlertId: string | null;
   createdAt: Date;
   sentAt: Date | null;
 }
 
-export type JobType = 'purge_unconfirmed_accounts' | 'retry_geocoding' | 'retry_emails';
+export type JobType =
+  | 'purge_unconfirmed_accounts'
+  | 'retry_geocoding'
+  | 'retry_emails'
+  | 'refresh_catalog'
+  | 'pull_feeds'
+  | 'check_stale_data';
 export type JobStatus = 'idle' | 'running' | 'failed';
 
 export interface ScheduledJob {
@@ -172,4 +180,137 @@ export interface AuditEntry {
   targetType: string;
   targetId: string;
   detail: string | null;
+}
+
+// ---------- feature 002: pharmacy data management (specs/002-pharmacy-data-management/data-model.md) ----------
+
+export type CatalogStatus = 'active' | 'discontinued';
+
+/** One exact presentation in the Pharmafind catalog, written only by the nightly refresh and the seed. */
+export interface CatalogProduct {
+  catalogId: string;
+  brandName: string;
+  genericName: string;
+  dosageForm: string;
+  strength: string;
+  packSize: string;
+  prescriptionOnly: boolean;
+  generalInfo: string;
+  status: CatalogStatus;
+  refreshedAt: Date;
+}
+
+export type RefreshFailureKind = 'unavailable' | 'invalid_data';
+
+export interface CatalogRefresh {
+  id: string;
+  startedAt: Date;
+  finishedAt: Date;
+  outcome: 'succeeded' | 'failed';
+  added: number;
+  updated: number;
+  discontinued: number;
+  failureKind: RefreshFailureKind | null;
+}
+
+export interface Listing {
+  id: string;
+  pharmacyId: string;
+  catalogId: string;
+  stock: number;
+  /** Exact price in US cents (no floating point). */
+  priceCents: number;
+  /** A record of the last change only; never used for freshness. */
+  updatedAt: Date;
+}
+
+export type ImportSource = 'csv' | 'feed';
+export type ImportStatus = 'finished' | 'failed';
+export type ImportOutcome = 'rejected_entirely' | 'accepted_with_rejections' | 'accepted_fully';
+export type RejectionCode =
+  | 'file_unreadable'
+  | 'file_type'
+  | 'file_too_large'
+  | 'file_empty'
+  | 'header_invalid'
+  | 'too_many_rows'
+  | 'pharmacy_mismatch'
+  | 'column_count'
+  | 'missing_field'
+  | 'bad_price'
+  | 'bad_stock'
+  | 'bad_catalog_id'
+  | 'unknown_product'
+  | 'discontinued_product'
+  | 'duplicate_in_file'
+  | 'feed_unavailable'
+  | 'feed_refused';
+
+export interface RowRejection {
+  /** 1 is the first data row; 0 for a whole-file reason. */
+  row: number;
+  field: string;
+  reason: string;
+  code: RejectionCode;
+}
+
+export interface Import {
+  id: string;
+  pharmacyId: string;
+  source: ImportSource;
+  startedAt: Date;
+  finishedAt: Date;
+  status: ImportStatus;
+  outcome: ImportOutcome | null;
+  fileName: string | null;
+  sizeBytes: number;
+  totalRows: number;
+  rowsAccepted: number;
+  rowsRejected: number;
+  rejections: RowRejection[];
+  countsAsUpdate: boolean;
+  /** Plain-language note, for example why the file was rejected or that a failed import changed nothing. */
+  message: string | null;
+  createdAt: Date;
+}
+
+export type SyncSource = 'manual' | 'csv' | 'feed';
+
+export interface SyncRecord {
+  id: string;
+  pharmacyId: string;
+  source: SyncSource;
+  at: Date;
+  counts: boolean;
+  importId: string | null;
+}
+
+export type FeedTestOutcome = 'passed' | 'refused' | 'unavailable';
+export type FeedPullOutcome = 'succeeded' | 'failed' | 'non_conforming';
+
+export interface FeedSettings {
+  pharmacyId: string;
+  address: string;
+  intervalMinutes: number;
+  credentialCipher: string | null;
+  credentialLast4: string | null;
+  enabled: boolean;
+  lastTest: { at: Date; outcome: FeedTestOutcome } | null;
+  lastPull: { at: Date; outcome: FeedPullOutcome; importId: string | null } | null;
+  nextPullAt: Date | null;
+  updatedAt: Date;
+}
+
+export type StaleAlertStatus = 'pending' | 'sent' | 'cancelled';
+
+export interface StaleAlert {
+  id: string;
+  pharmacyId: string;
+  /** ISO instant of the reference time of the stale period. */
+  periodKey: string;
+  status: StaleAlertStatus;
+  attempts: number;
+  notificationId: string | null;
+  createdAt: Date;
+  sentAt: Date | null;
 }

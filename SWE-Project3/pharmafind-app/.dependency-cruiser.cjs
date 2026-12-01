@@ -55,6 +55,13 @@ module.exports = {
       to: { path: [INTERFACE, LOGIC, DATA, API, L1, COMPOSITION] },
     },
     {
+      name: 'csv-reader-only-in-feed-import',
+      comment: 'Feed Import is the single entry for CSV and feed data: only logic/feed-import imports the CSV reader.',
+      severity: 'error',
+      from: { path: '^src/', pathNot: '^src/logic/feed-import/' },
+      to: { path: '^src/logic/feed-import/csv-format\\.ts$' },
+    },
+    {
       name: 'composition-only-from-routes',
       comment: 'Composition is imported only by route handlers (and tests).',
       severity: 'error',
