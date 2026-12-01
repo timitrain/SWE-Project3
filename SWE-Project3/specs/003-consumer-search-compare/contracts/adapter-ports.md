@@ -45,11 +45,11 @@ interface PublicListingRow {            // see data-model.md: no private fields 
   lastCountingSyncAt: Date | null; firstVerifiedAt: Date | null;
   catalogId: string; stock: number; priceCents: number;
 }
-interface PublicPharmacyRow2 { /* the pharmacy fields of PublicListingRow, no listing fields */ }
+interface PublicPharmacyDetailsRow { /* the pharmacy fields of PublicListingRow, no listing fields */ }
 interface PublicDirectory {
   listVerified(): Promise<PublicPharmacyRow[]>;                       // 001 (kept; no longer used by a route)
   listingsFor(catalogIds: string[]): Promise<PublicListingRow[]>;      // verified pharmacies, stock > 0, valid price and location only
-  pharmacy(id: string): Promise<PublicPharmacyRow2 | null>;            // verified only; null otherwise
+  pharmacy(id: string): Promise<PublicPharmacyDetailsRow | null>;            // verified only; null otherwise
 }
 ```
 
