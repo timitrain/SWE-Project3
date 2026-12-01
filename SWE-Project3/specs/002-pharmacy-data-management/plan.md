@@ -25,7 +25,7 @@ the job runner and cron routes, the notification outbox and the demo controls. N
   in Pharmafind's standard format and fault injection.
 - **Exact prices**: integer cents with a strict decimal-string parser; no floating-point anywhere on a
   price path, checked by an automated test.
-- **Four new jobs**: nightly catalog refresh, feed pulls, background import processing and stale-data check;
+- **Three new jobs**: nightly catalog refresh, feed pulls and stale-data check (every CSV is processed within its upload request, so there is no import-processing job);
   failed alert emails are retried by 001's existing email retry job.
 
 Feature 001 entities (Account, Pharmacy, Notification, ScheduledJob, AuditEntry) are referenced, not
@@ -37,7 +37,7 @@ redefined; the few additive changes to them are listed in [data-model.md](./data
 
 **Primary Dependencies**: Next.js 16.4.6 App Router and React 19.3.1, `zod` 4, `jose`, Tailwind 4 (all from 001). **No new runtime dependency**: CSV is read by a small strict reader inside Feed Import (the format is fixed and has no quoting, see R-02), and feed credentials are protected with Node `crypto` (AES-256-GCM). `after()` from `next/server` runs the background part of large imports (R-05).
 
-**Storage**: Mock only, as in 001. New in-memory tables (catalog products, catalog refreshes, listings, imports, sync records, feed settings, stale alerts) behind relational-shaped ports; a large CSV is held in 001's in-memory `FileStorage` only while it is processed, then deleted (no file copies or import history, FR-009).
+**Storage**: Mock only, as in 001. New in-memory tables (catalog products, catalog refreshes, listings, imports, sync records, feed settings, stale alerts) behind relational-shaped ports; CSV files are never stored, only read from the request (no file copies or import history, FR-009).
 
 **Testing**: Vitest (unit, integration, contract, architecture), Playwright and `@axe-core/playwright` (e2e and accessibility), all against mock adapters and the demo clock. No test calls an external system.
 
@@ -45,9 +45,9 @@ redefined; the few additive changes to them are listed in [data-model.md](./data
 
 **Project Type**: Web application, one Next.js project (unchanged).
 
-**Performance Goals**: A 1,000-row file is processed within one request and its summary shown in under 1 minute (SC-002); a file up to the 10,000-row limit is acknowledged within 10 seconds and finished within 5 minutes; catalog search returns in under 1 second at demo scale.
+**Performance Goals**: Every file up to the 10,000-row limit is processed within its upload request; a 1,000-row file shows its summary in under 1 minute and a 10,000-row file in under 1 minute (SC-002); catalog search returns in under 1 second at demo scale.
 
-**Constraints**: Request bodies about 4.5 MB on Vercel, so CSV files are at most 4 MB (decision R-01); no background workers, so processing runs from `after()` plus job entry points; Vercel Hobby cron runs at most daily, so the demo "run jobs now" control drives the faster schedules; no secrets in the repository; one new environment variable, `FEED_SECRET`.
+**Constraints**: Request bodies about 4.5 MB on Vercel, so CSV files are at most 4 MB (decision R-01); no background workers, so every CSV is processed inside its upload request (R-05) and scheduled work runs from job entry points; Vercel Hobby cron runs at most daily, so the demo "run jobs now" control drives the faster schedules; no secrets in the repository; one new environment variable, `FEED_SECRET`.
 
 **Scale/Scope**: Demo scale: a few pharmacies, a catalog of about 40 products, files up to 10,000 rows. About 6 new staff screens, 15 new REST operations, 2 new adapters, 4 new jobs.
 
@@ -63,7 +63,7 @@ redefined; the few additive changes to them are listed in [data-model.md](./data
 | IV. Graceful degradation | Bounded timeouts, typed results, "unavailable" is not a user error; failed feed or refresh keeps last good data | PASS | PASS: drug reference down or invalid → catalog unchanged, failure recorded, retried (R-04); feed down or non-conforming → listings unchanged, failure shown on the dashboard (R-07); email down → alert pending and retried every 5 minutes; all with timeouts via `callAdapter`. |
 | V. Exact decimal pricing | No floats; lossless API; scale 2; reject, never round | PASS (approach) | PASS: price is integer cents, strict parser, decimal strings in API and CSV, exactly two decimals on display; an architecture test forbids float helpers in price code (R-03). |
 | VI. Mandatory tests | Input validation, isolation, access rules, degraded-behaviour tests, committed with the feature | PASS (approach) | PASS: test matrix in R-13 and `quickstart.md`; every new endpoint has validation, role and cross-pharmacy cases; each adapter and the stale email have degraded-path tests. |
-| VII. Accessibility | WCAG 2.2 AA; no information by colour alone; stale and freshness rules; plan states how it is tested | PASS | PASS: FR-036; fresh, stale, processing, failed, accepted and rejected states are text; one pharmacy-level freshness time; tested by axe on every screen and state, keyboard-only e2e flows and an extended manual checklist (R-11). |
+| VII. Accessibility | WCAG 2.2 AA; no information by colour alone; stale and freshness rules; plan states how it is tested | PASS | PASS: FR-036; fresh, stale, failed, accepted and rejected states are text; one pharmacy-level freshness time; tested by axe on every screen and state, keyboard-only e2e flows and an extended manual checklist (R-11). |
 | VIII. User safety and integrity | Presentation never overridden; pharmacy data kept apart from general product data; Rx labelled; no medical advice | PASS | PASS: a listing stores only stock and price; presentation and Rx status are always read from the catalog (FR-035); the preview shows the Rx label and presentation; catalog "general information" is informational text only, with the persistent disclaimer. |
 
 Additional constraints: HTTPS and JSON, prices USD with 2 decimals (rejected if more), feed contract (standard format, catalog IDs, no translation), secrets from environment variables only. No gate is failed. One justified deviation is listed under Complexity Tracking.
@@ -116,7 +116,7 @@ pharmafind-app/
 │   │   ├── feed/                                 # + feed-settings-service.ts, feed-puller.ts
 │   │   ├── freshness/                            # + dashboard-service.ts, stale-alert-service.ts
 │   │   ├── notifications/                        # ~ stale-alert email, send-guard hook
-│   │   └── scheduler/jobs/                       # + refresh-catalog, pull-feeds, process-imports, check-stale-data
+│   │   └── scheduler/jobs/                       # + refresh-catalog, pull-feeds, check-stale-data
 │   ├── data/                                     # L4
 │   │   ├── db/                                   # ~ ports.ts, entities.ts, memory/* (new tables), seed.ts
 │   │   └── adapters/{drug-reference,pos-feed}/   # + port.ts, mock.ts, fixtures
