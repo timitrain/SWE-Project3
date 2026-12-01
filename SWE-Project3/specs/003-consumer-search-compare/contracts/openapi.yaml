@@ -1,0 +1,245 @@
+openapi: 3.1.0
+info:
+  title: Pharmafind REST API - Consumer Search and Compare (feature 003)
+  version: 0.1.0
+  description: |
+    Public API: no login, no cookie is required or read. It replaces the interim `GET /api/public/pharmacies`
+    of feature 001 (removed).
+
+    Rules for every operation below:
+    - Every operation is `POST` with a JSON body and `Cache-Control: no-store`. The visitor's location and search
+      words are never in a URL, are never logged and are never stored (FR-010).
+    - Each request is complete on its own: the server keeps nothing between requests (paging, the wheelchair filter,
+      selection and details are separate requests).
+    - Only verified pharmacies, with stock above zero, for products that are not discontinued, are ever returned.
+      Responses contain only public fields (no license number, feed setting, import, owner or unreviewed value).
+    - Same-origin check and JSON content type apply as for the rest of the API. Validation errors are 422 with
+      `error.fields`; too many requests is 429 with `Retry-After`.
+servers:
+  - url: /api
+security: []
+paths:
+  /public/search:
+    post:
+      summary: Search for a medicine near an origin
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/SearchRequest' } } }
+      responses:
+        '200': { description: Results or a plain-language outcome, content: { application/json: { schema: { $ref: '#/components/schemas/SearchResponse' } } } }
+        '422': { description: 'Invalid term, missing origin (`origin_required`), or an address that could not be found (`address_not_found`); no results', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: Too many searches from this source, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/compare:
+    post:
+      summary: Check a selection (purpose select) or return the side-by-side comparison (purpose view)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/CompareRequest' } } }
+      responses:
+        '200': { description: The compared items, content: { application/json: { schema: { $ref: '#/components/schemas/CompareResponse' } } } }
+        '422': { description: 'Refused: compare_too_few, compare_too_many, compare_different_medicine, compare_duplicate, compare_item_unavailable, or invalid input. The visitor keeps the earlier selection', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: Too many requests, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/pharmacies/{pharmacyId}:
+    post:
+      summary: One verified pharmacy with every matching in-stock presentation
+      parameters:
+        - { name: pharmacyId, in: path, required: true, schema: { type: string, maxLength: 80 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DetailsRequest' } } }
+      responses:
+        '200': { description: Pharmacy details, content: { application/json: { schema: { $ref: '#/components/schemas/DetailsResponse' } } } }
+        '404': { description: Not available (not verified or does not exist; the same body for both), content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: Invalid term, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: Too many requests, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /public/directions:
+    post:
+      summary: A map link to one verified pharmacy (called only when the visitor asks)
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/DirectionsRequest' } } }
+      responses:
+        '200': { description: 'A link, or a plain-language outcome with the pharmacy address', content: { application/json: { schema: { $ref: '#/components/schemas/DirectionsResponse' } } } }
+        '404': { description: Not available, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '422': { description: Invalid input, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: Too many requests, content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            fields: { type: object, additionalProperties: { type: string } }
+    Address:
+      type: object
+      required: [line1, city, state, postalCode]
+      properties:
+        line1: { type: string, minLength: 1, maxLength: 120 }
+        city: { type: string, minLength: 1, maxLength: 80 }
+        state: { type: string, pattern: '^[A-Za-z]{2}$' }
+        postalCode: { type: string, pattern: '^[0-9]{5}(-[0-9]{4})?$' }
+    Origin:
+      oneOf:
+        - type: object
+          required: [kind, lat, lng]
+          additionalProperties: false
+          properties:
+            kind: { const: coords }
+            lat: { type: number, minimum: -90, maximum: 90 }
+            lng: { type: number, minimum: -180, maximum: 180 }
+        - type: object
+          required: [kind, address]
+          additionalProperties: false
+          properties:
+            kind: { const: address }
+            address: { $ref: '#/components/schemas/Address' }
+    SearchRequest:
+      type: object
+      required: [term, origin]
+      additionalProperties: false
+      properties:
+        term: { type: string, minLength: 2, maxLength: 60, description: "Brand or generic name; letters, digits, spaces and - ' . / ( ) % only; matches names that start with it, any letter case" }
+        origin: { $ref: '#/components/schemas/Origin' }
+        accessibleOnly: { type: boolean, default: false }
+        page: { type: integer, minimum: 1, maximum: 1000, default: 1 }
+    Accessibility:
+      type: object
+      required: [state, text]
+      properties:
+        state: { type: [string, 'null'], enum: [yes, no, null] }
+        text: { type: [string, 'null'], description: '"Wheelchair accessible" or "Not wheelchair accessible"; null when unknown or never reviewed' }
+    ResultLine:
+      type: object
+      required: [catalogId, medicine, brandName, genericName, dosageForm, strength, packSize, prescriptionOnly, prescriptionLabel, stockStatus, price]
+      properties:
+        catalogId: { type: string }
+        medicine: { type: string, description: The generic name; lines for different medicines are never interchangeable }
+        brandName: { type: string }
+        genericName: { type: string }
+        dosageForm: { type: string }
+        strength: { type: string }
+        packSize: { type: string }
+        prescriptionOnly: { type: boolean }
+        prescriptionLabel: { type: string, enum: [Prescription only, Available without a prescription] }
+        stockStatus: { type: string, const: In stock }
+        price: { type: string, pattern: '^[0-9]+\.[0-9]{2}$', description: 'Decimal string, exactly two decimals, never rounded' }
+    PharmacyFields:
+      type: object
+      required: [pharmacyId, name, address, phone, verifiedBadge, accessibility, lastUpdated, stale, freshnessText]
+      properties:
+        pharmacyId: { type: string }
+        name: { type: string }
+        address: { $ref: '#/components/schemas/Address' }
+        phone: { type: string }
+        contactEmail: { type: [string, 'null'] }
+        distanceMiles: { type: [number, 'null'] }
+        distanceText: { type: [string, 'null'], description: '"1.2 miles"; null when distances are unavailable' }
+        verifiedBadge: { type: string, const: Verified pharmacy }
+        accessibility: { $ref: '#/components/schemas/Accessibility' }
+        lastUpdated: { type: [string, 'null'], format: date-time }
+        stale: { type: boolean }
+        freshnessText: { type: string, description: '"Last updated …" or "Likely out of date: last updated …"' }
+    PharmacyGroup:
+      allOf:
+        - { $ref: '#/components/schemas/PharmacyFields' }
+        - type: object
+          required: [lines]
+          properties:
+            lines: { type: array, items: { $ref: '#/components/schemas/ResultLine' } }
+    SearchResponse:
+      type: object
+      required: [outcome, message, origin, distanceAvailable, notices, filter, medicines, page, pageSize, pageCount, totalPharmacies, pharmacies]
+      properties:
+        outcome: { type: string, enum: [results, no_product_match, none_in_stock, none_accessible] }
+        message: { type: [string, 'null'] }
+        origin: { type: [object, 'null'], properties: { lat: { type: number }, lng: { type: number } }, description: The resolved search origin, to send with later requests }
+        distanceAvailable: { type: boolean }
+        notices: { type: array, items: { type: string }, description: 'For example: nearest-first ordering is unavailable; Pharmafind covers only its area' }
+        filter:
+          type: object
+          required: [accessibleOnly, hiddenUnknownAccessibility]
+          properties:
+            accessibleOnly: { type: boolean }
+            hiddenUnknownAccessibility: { type: integer, minimum: 0 }
+        medicines: { type: array, items: { type: string } }
+        page: { type: integer }
+        pageSize: { type: integer, const: 20 }
+        pageCount: { type: integer }
+        totalPharmacies: { type: integer }
+        pharmacies: { type: array, items: { $ref: '#/components/schemas/PharmacyGroup' } }
+    CompareRequest:
+      type: object
+      required: [items, purpose]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            type: object
+            required: [pharmacyId, catalogId]
+            additionalProperties: false
+            properties:
+              pharmacyId: { type: string, maxLength: 80 }
+              catalogId: { type: string, pattern: '^PF-[0-9]{6}$' }
+        origin:
+          type: object
+          description: Coordinates only (from the search response), used for distances
+          required: [kind, lat, lng]
+          properties:
+            kind: { const: coords }
+            lat: { type: number }
+            lng: { type: number }
+        purpose: { type: string, enum: [select, view] }
+    CompareResponse:
+      type: object
+      required: [medicine, items]
+      properties:
+        medicine: { type: string }
+        items:
+          type: array
+          description: 'Two to four items for view; one to four for select. Each is pharmacy fields plus its own ResultLine'
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/PharmacyFields' }
+              - type: object
+                required: [line]
+                properties:
+                  line: { $ref: '#/components/schemas/ResultLine' }
+    DetailsRequest:
+      type: object
+      required: [term]
+      additionalProperties: false
+      properties:
+        term: { type: string, minLength: 2, maxLength: 60 }
+        origin: { $ref: '#/components/schemas/Origin' }
+    DetailsResponse:
+      type: object
+      required: [pharmacy, lines]
+      properties:
+        pharmacy: { $ref: '#/components/schemas/PharmacyFields' }
+        lines: { type: array, items: { $ref: '#/components/schemas/ResultLine' } }
+    DirectionsRequest:
+      type: object
+      required: [pharmacyId, origin]
+      additionalProperties: false
+      properties:
+        pharmacyId: { type: string, maxLength: 80 }
+        origin: { $ref: '#/components/schemas/Origin' }
+        mode: { type: string, enum: [driving, walking, transit], default: driving }
+    DirectionsResponse:
+      type: object
+      required: [outcome, mode, address, message]
+      properties:
+        outcome: { type: string, enum: [route, service_unavailable, mode_unavailable] }
+        mode: { type: string, enum: [driving, walking, transit] }
+        url: { type: [string, 'null'], description: 'A map link to open in the visitor''s own maps app; present only when outcome is route' }
+        address: { $ref: '#/components/schemas/Address' }
+        message: { type: [string, 'null'] }
