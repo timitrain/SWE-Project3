@@ -20,7 +20,7 @@ npm run dev                    # http://localhost:3000
 Demo data (added by this feature): a catalog of about 40 products loaded by a real refresh from the mock
 drug reference; `verified.staff` with fresh listings; `verified2.staff` with an enabled feed and data 30
 hours old; `pending.staff` with a few listings. All use the demo password from `.env.example`. `/demo`
-gains a reference-version switch (1, 2, 3), fault toggles for the Drug Reference and POS feed, and the four
+gains a reference-version switch (1, 2, 3), fault toggles for the Drug Reference and POS feed, and the three
 new jobs in the run-jobs list.
 
 ## Automated checks

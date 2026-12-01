@@ -258,6 +258,8 @@ components:
         verificationStatus: { type: string, enum: [pending, verified, rejected] }
         feed: { $ref: '#/components/schemas/FeedState' }
         latestCsvImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent finished CSV upload; replaced by the next one (no history, FR-009)' }
+        latestFailedCsvImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent failed CSV attempt (nothing was changed); shown beside the last finished summary and cleared when a later CSV import finishes' }
+        latestFailedFeedImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent failed feed attempt; cleared when a later feed import finishes' }
         latestFeedImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent finished feed pull; replaced by the next one' }
         pharmacyId: { type: string, description: 'Shown so staff can put it in the optional pharmacy_id CSV column' }
     Preview:

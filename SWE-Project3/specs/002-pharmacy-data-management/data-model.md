@@ -70,7 +70,7 @@ One CSV upload or one feed pull.
 Rejection codes: `file_unreadable`, `file_type`, `file_too_large`, `file_empty`, `header_invalid`,
 `too_many_rows`, `pharmacy_mismatch`, `column_count`, `missing_field`, `bad_price`, `bad_stock`,
 `bad_catalog_id`, `unknown_product`, `discontinued_product`, `duplicate_in_file`, `feed_unavailable`,
-`feed_refused`. No import history is kept (FR-009): per pharmacy, only the latest finished CSV import and the latest finished feed import are kept. When a new import of the same source is saved or fails, the previous one and its rejections are deleted in the same atomic call (R-01). Files are never stored: a CSV is read from the request body and discarded when the request ends.
+`feed_refused`. No import history is kept (FR-009): per pharmacy and source (CSV, feed) only the latest finished import and the latest `failed` import are kept. A newly saved finished import replaces the previous finished one and deletes the failed one of that source; a `failed` import replaces only the previous failed one and never the last finished summary (R-01). Files are never stored: a CSV is read from the request body and discarded when the request ends.
 
 ### SyncRecord (L3, pharmacy-owned)
 

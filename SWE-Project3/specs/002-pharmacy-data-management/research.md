@@ -13,7 +13,7 @@ database, sessions, ports, jobs, demo gating) are reused and not repeated.
   - Feed pull interval range: **15 minutes to 24 hours**, in whole minutes (default 60).
   - Every file within the limits is checked and saved during its upload request, and the summary is shown on the upload screen; there is no background processing (R-05, clarification 2026-11-30).
   - Stock: whole number 0 to 1,000,000. Price: greater than 0.00 and at most 99,999.99 (USD, two decimals).
-  - Retention: **no import history and no file copies** (FR-009, clarification 2026-11-30). Per pharmacy only the latest finished CSV import and the latest finished feed import keep their summary; when an import finishes or fails, the previous one of the same source is deleted in the same atomic call. CSV files are never stored; the bytes are read from the request and discarded. Catalog refresh history keeps the latest 30 runs.
+  - Retention: **no import history and no file copies** (FR-009, clarification 2026-11-30). Per pharmacy only the latest finished CSV import and the latest finished feed import keep their summary; a finished import replaces the previous finished (and failed) one of its source, and a failed import replaces only the previous failed one, in the same atomic call. CSV files are never stored; the bytes are read from the request and discarded. Catalog refresh history keeps the latest 30 runs.
   - Nightly catalog refresh at **03:00 UTC**; a failed refresh is retried after **60 minutes**.
   - Stale check every **15 minutes**; failed alert email retried every **5 minutes** (001's email retry job).
   - Upper bounds (stock, price, rows) are ordinary input limits, so a typo such as an extra digit is refused with a message rather than saved.
