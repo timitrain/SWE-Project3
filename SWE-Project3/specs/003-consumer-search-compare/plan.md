@@ -24,12 +24,16 @@ Everything else is reused: 001's verified-only visibility (`logic/pharmacy/visib
 adapter, 002's catalog, `logic/listings/consumer-view.ts` and the single pharmacy-level last-updated time,
 the `RateLimiter`, `Disclaimer`, `StatusText`, the PWA shell, the composition container and the demo controls.
 
-Two design rules shape the API:
+Three design rules shape the API and the screen:
 
 - **Each search is one request with no follow-up state** (in-memory data is per Vercel instance): paging,
   the wheelchair filter, comparison and details are each a complete, independent request.
 - **The visitor's location is never in a URL, never logged and never stored** (FR-010): location-carrying
   requests are `POST` bodies, and log redaction covers location and search fields.
+- **Back works inside the one-page app without exposing anything**: moving between search, results, comparison and
+  details adds a browser history entry holding only the view name (`history.pushState({ view })`, no location, term or
+  selection), so Back returns to the previous view with its in-memory data. A refresh or a new tab starts a fresh search.
+  On every view change, including Back, keyboard focus moves to the new view's heading (FR-033).
 
 ## Technical Context
 
