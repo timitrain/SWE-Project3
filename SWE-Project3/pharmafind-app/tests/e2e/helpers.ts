@@ -29,6 +29,16 @@ export async function runJobs(request: APIRequestContext): Promise<void> {
   expect(res.ok()).toBeTruthy();
 }
 
+export async function runJob(request: APIRequestContext, job: string): Promise<void> {
+  const res = await request.post('/api/demo/jobs/run', { data: { job }, headers: { Origin: 'http://localhost:3100' } });
+  expect(res.ok()).toBeTruthy();
+}
+
+export async function setReference(request: APIRequestContext, version: number): Promise<void> {
+  const res = await request.post('/api/demo/reference', { data: { version }, headers: { Origin: 'http://localhost:3100' } });
+  expect(res.ok()).toBeTruthy();
+}
+
 export async function advanceClock(request: APIRequestContext, minutes: number): Promise<void> {
   const res = await request.post('/api/demo/clock', { data: { advanceMinutes: minutes }, headers: { Origin: 'http://localhost:3100' } });
   expect(res.ok()).toBeTruthy();

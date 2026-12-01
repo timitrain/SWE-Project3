@@ -65,3 +65,25 @@ For each journey, complete it without looking at the screen.
 | Password reset | | | | |
 
 Tester: ______  Date: ______  Browser / screen reader: ______
+
+## F. Pharmacy data screens (feature 002)
+
+Run these with the keyboard only, then with a screen reader (NVDA or VoiceOver), then at 200% zoom and 320 CSS px. Use `verified2.staff@pharmafind.demo` (stale data, an enabled feed) and `pending.staff@pharmafind.demo` (not visible to consumers).
+
+- [ ] **Listings:** the product search, product list, stock and price fields are all reachable and labelled; an invalid save moves focus to the error summary, which names the field (stock or price); the save confirmation is announced.
+- [ ] **CSV upload:** the file input has a visible label and instructions; "Checking your file…" is announced while the request runs; the summary announces Accepted, Rejected or Failed in words.
+- [ ] **Rejected rows table:** the screen reader reads the caption, the column headers (Row, Column, Why it was rejected) and each row; the reason names the row and the column; paging buttons are labelled.
+- [ ] **Automatic feed:** the test result (Connected, refused, could not be reached) is announced; "unavailable" is not worded as a mistake in the staff member's input; the stored key is read as a mask with its last four characters only.
+- [ ] **Dashboard:** Fresh or Out of date is read as text; the last update time and its source (manual entry, CSV upload, automatic feed) are read; the latest feed attempt (Succeeded or Failed) and the latest import summaries are read; a failed attempt is shown beside the last finished summary.
+- [ ] **Preview:** the table is read with its caption; stock status (In stock or Out of stock), price with two decimals, presentation and Prescription only or Over the counter are read per row; "Consumers cannot see these listings yet" and its reason are read for a pending pharmacy.
+- [ ] **Catalog:** the results table is read with its caption; Prescription only or Over the counter, Active or Discontinued are read; there are no edit controls.
+- [ ] **Reflow and zoom:** at 200% zoom and 320 CSS px the tables scroll inside their own container and no page-level horizontal scrolling appears.
+- [ ] **Target size and contrast:** buttons and fields are at least 24x24 CSS px; the status text on the dashboard and import summary has enough contrast in forced-colours mode.
+
+| Journey (feature 002) | Screen reader | Keyboard | Zoom/reflow | Notes |
+|---|---|---|---|---|
+| Manual entry | | | | |
+| CSV upload with rejected rows | | | | |
+| Connect an automatic feed | | | | |
+| Dashboard and preview | | | | |
+| Catalog search | | | | |

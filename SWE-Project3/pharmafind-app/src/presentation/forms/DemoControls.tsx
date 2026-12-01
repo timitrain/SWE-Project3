@@ -5,10 +5,19 @@ import { api, ApiError } from '../api-client';
 import { Notice } from '../components/StatusText';
 
 type Mode = 'none' | 'unavailable' | 'slow';
-const ADAPTERS: Array<{ id: 'email' | 'license-check' | 'geocoding'; label: string }> = [
+const ADAPTERS: Array<{ id: 'email' | 'license-check' | 'geocoding' | 'drug-reference' | 'pos-feed'; label: string }> = [
   { id: 'email', label: 'Email service' },
   { id: 'license-check', label: 'Licensing registry' },
   { id: 'geocoding', label: 'Address (geocoding) service' },
+  { id: 'drug-reference', label: 'Drug reference service' },
+  { id: 'pos-feed', label: 'Point-of-sale feeds' },
+];
+
+const JOBS = [
+  { id: 'refresh-catalog', label: 'Refresh the product catalog' },
+  { id: 'pull-feeds', label: 'Pull automatic feeds' },
+  { id: 'check-stale-data', label: 'Check for out-of-date data (sends alerts)' },
+  { id: 'retry-emails', label: 'Retry queued emails' },
 ];
 
 /** Demo controls (DEMO_MODE only): clock, mock adapter faults, run jobs, reset data. */
@@ -17,11 +26,13 @@ export function DemoControls() {
   const [now, setNow] = useState<string>('');
   const [faults, setFaults] = useState<Record<string, Mode>>({});
   const [status, setStatus] = useState<string>('');
+  const [reference, setReference] = useState<number>(1);
 
   const fetchState = useCallback(async () => {
     const c = await api<{ now: string }>('/api/demo/clock');
     const f = await api<{ faults: Record<string, Mode> }>('/api/demo/faults');
-    return { now: c.now, faults: f.faults };
+    const r = await api<{ version: number }>('/api/demo/reference');
+    return { now: c.now, faults: f.faults, version: r.version };
   }, []);
 
   useEffect(() => {
@@ -31,6 +42,7 @@ export function DemoControls() {
         if (cancelled) return;
         setNow(s.now);
         setFaults(s.faults);
+        setReference(s.version);
         setEnabled(true);
       })
       .catch((e) => {
@@ -55,6 +67,17 @@ export function DemoControls() {
     setStatus(`${adapter} is now: ${mode === 'none' ? 'working normally' : mode}.`);
   }
 
+  async function chooseReference(version: number) {
+    const r = await api<{ version: number }>('/api/demo/reference', { method: 'POST', json: { version } });
+    setReference(r.version);
+    setStatus(`The simulated drug reference now serves version ${r.version}. Run the catalog refresh job to load it.`);
+  }
+
+  async function runOne(job: string, label: string) {
+    const r = await api<{ results: Array<{ job: string; ok: boolean; summary: Record<string, unknown> }> }>('/api/demo/jobs/run', { method: 'POST', json: { job } });
+    setStatus(`${label}: ${r.results.map((j) => `${j.ok ? 'finished' : 'failed'} ${JSON.stringify(j.summary)}`).join('; ')}`);
+  }
+
   async function runJobs() {
     const r = await api<{ results: Array<{ job: string; ok: boolean; summary: Record<string, unknown> }> }>('/api/demo/jobs/run', { method: 'POST' });
     setStatus(`Jobs run: ${r.results.map((j) => `${j.job} ${j.ok ? 'finished' : 'failed'} ${JSON.stringify(j.summary)}`).join('; ')}`);
@@ -65,6 +88,7 @@ export function DemoControls() {
     const s = await fetchState();
     setNow(s.now);
     setFaults(s.faults);
+    setReference(s.version);
     setStatus('Demo data reset to the seed.');
   }
 
@@ -112,6 +136,23 @@ export function DemoControls() {
         <h2 id="jobs-h" className="mb-2 text-lg font-bold">
           Background jobs and data
         </h2>
+        <div className="mb-3">
+          <label htmlFor="reference-version" className="mb-1 block font-semibold">
+            Simulated drug reference version
+          </label>
+          <select id="reference-version" className="pf-input max-w-xs" value={reference} onChange={(e) => void chooseReference(Number(e.target.value))}>
+            <option value={1}>Version 1 (initial catalog)</option>
+            <option value={2}>Version 2 (adds, changes and removes products)</option>
+            <option value={3}>Version 3 (removes more products)</option>
+          </select>
+        </div>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {JOBS.map((j) => (
+            <button key={j.id} type="button" className="pf-btn pf-btn-secondary" onClick={() => void runOne(j.id, j.label)}>
+              {j.label}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="pf-btn" onClick={() => void runJobs()}>
             Run scheduled jobs now

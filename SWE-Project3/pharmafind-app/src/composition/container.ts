@@ -1,4 +1,6 @@
+import { MockDrugReferenceAdapter } from '@/data/adapters/drug-reference/mock';
 import { MockEmailAdapter } from '@/data/adapters/email/mock';
+import { MockPosFeedAdapter } from '@/data/adapters/pos-feed/mock';
 import { FaultInjector } from '@/data/adapters/fault-injection';
 import { MockGeocodingAdapter } from '@/data/adapters/geocoding/mock';
 import { MockLicenseCheckAdapter } from '@/data/adapters/license-check/mock';
@@ -12,6 +14,19 @@ import { createPasswordHasher, type PasswordHasher } from '@/interface/access/pa
 import { SecurityCodes } from '@/interface/access/security-codes';
 import { createSessionTokens, type SessionTokens } from '@/interface/access/session';
 import { SlidingWindowRateLimiter, type RateLimiter } from '@/interface/http/rate-limiter';
+import { CatalogService } from '@/logic/catalog/catalog-service';
+import { RefreshService } from '@/logic/catalog/refresh-service';
+import { refreshCatalog } from '@/logic/scheduler/jobs/refresh-catalog';
+import { FeedCredential } from '@/logic/feed/feed-credential';
+import { FeedPuller } from '@/logic/feed/feed-puller';
+import { FeedSettingsService } from '@/logic/feed/feed-settings-service';
+import { pullFeeds } from '@/logic/scheduler/jobs/pull-feeds';
+import { FeedImportService } from '@/logic/feed-import/feed-import-service';
+import { ImportCommit } from '@/logic/feed-import/import-commit';
+import { ListingService } from '@/logic/listings/listing-service';
+import { DashboardService } from '@/logic/freshness/dashboard-service';
+import { checkStaleData } from '@/logic/scheduler/jobs/check-stale-data';
+import { StaleAlertService } from '@/logic/freshness/stale-alert-service';
 import { ProfileService } from '@/logic/pharmacy/profile-service';
 import { OwnPharmacyService } from '@/logic/pharmacy/own-pharmacy-service';
 import { DocumentService } from '@/logic/pharmacy/document-service';
@@ -43,6 +58,8 @@ export interface Container {
   email: MockEmailAdapter;
   license: MockLicenseCheckAdapter;
   geocoder: MockGeocodingAdapter;
+  drugReference: MockDrugReferenceAdapter;
+  posFeed: MockPosFeedAdapter;
   hasher: PasswordHasher;
   tokens: SessionTokens;
   limiter: RateLimiter;
@@ -57,6 +74,14 @@ export interface Container {
   visibility: VisibilityService;
   registration: RegistrationService;
   scheduler: JobRunner;
+  refresh: RefreshService;
+  staleAlertService: StaleAlertService;
+  listings: ListingService;
+  feedImport: FeedImportService;
+  dashboard: DashboardService;
+  feedSettings: FeedSettingsService;
+  feedPuller: FeedPuller;
+  catalogService: CatalogService;
   /** Wipes all mock state and re-seeds (demo "reset" control and tests). */
   reset(): Promise<void>;
 }
@@ -82,6 +107,8 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
   const email = new MockEmailAdapter(faults, clock, ids);
   const license = new MockLicenseCheckAdapter(faults);
   const geocoder = new MockGeocodingAdapter(faults);
+  const drugReference = new MockDrugReferenceAdapter(faults);
+  const posFeed = new MockPosFeedAdapter(faults);
   const hasher = createPasswordHasher(opts.hasherCost);
   const tokens = createSessionTokens(config.sessionSecret, config.sessionHours);
   const limiter = new SlidingWindowRateLimiter(clock);
@@ -99,8 +126,42 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
   const verification = new VerificationService({ unscoped: db.unscoped, license, notifications, documents, clock, config, logger });
 
   const visibility = new VisibilityService(db.directory);
+  const refresh = new RefreshService({ adapter: drugReference, catalog: db.catalog, clock, ids, config, logger });
+  const catalogService = new CatalogService(db.catalog);
+  const staleAlertService = new StaleAlertService({ alerts: db.staleAlerts, unscoped: db.unscoped, data: db.dataAccess, notifications, clock, ids, config, logger });
+  notifications.registerGuard('stale_alert', staleAlertService.guard);
+  notifications.registerListener('stale_alert', staleAlertService.onAttempt);
+  const afterCountingUpdate = async (pharmacyId: string) => {
+    await staleAlertService.cancelPending(pharmacyId);
+  };
+  const importCommit = new ImportCommit({ data: db.dataAccess, clock, ids, logger, afterCountingUpdate });
+  const feedImport = new FeedImportService({ catalog: db.catalog, commit: importCommit, clock, config });
+  const dashboard = new DashboardService({ scoped: db.scoped, data: db.dataAccess, catalog: db.catalog, clock, config });
+  const feedCredential = new FeedCredential(config.feedSecret);
+  const feedSettings = new FeedSettingsService({ data: db.dataAccess, feed: posFeed, credential: feedCredential, clock, config, logger });
+  const feedPuller = new FeedPuller({ unscoped: db.unscoped, data: db.dataAccess, feed: posFeed, imports: feedImport, commit: importCommit, credential: feedCredential, clock, ids, config, logger });
+  const listings = new ListingService({ data: db.dataAccess, catalog: db.catalog, clock, ids, afterCountingUpdate });
 
   const scheduler = new JobRunner(db.jobs, clock, ids, logger, [
+    {
+      name: 'check-stale-data',
+      type: 'check_stale_data',
+      intervalMinutes: 15,
+      run: async () => ({ ...(await checkStaleData(staleAlertService)) }),
+    },
+    {
+      name: 'pull-feeds',
+      type: 'pull_feeds',
+      intervalMinutes: 15,
+      run: async () => ({ ...(await pullFeeds(feedPuller)) }),
+    },
+    {
+      name: 'refresh-catalog',
+      type: 'refresh_catalog',
+      intervalMinutes: 1440,
+      run: async () => ({ ...(await refreshCatalog(refresh)) }),
+      nextDelayMinutes: (s) => (s.failed === true ? config.catalogRetryMinutes : undefined),
+    },
     {
       name: 'purge-unconfirmed-accounts',
       type: 'purge_unconfirmed_accounts',
@@ -122,7 +183,10 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
   ]);
 
   const doSeed = () =>
-    seedDatabase({ db, storage, clock, ids, hashPassword: (p) => hasher.hash(p), password: config.seedPassword });
+    seedDatabase({ db, storage, clock, ids, hashPassword: (p) => hasher.hash(p), password: config.seedPassword }).then(async () => {
+      // The catalog is loaded by a real refresh from reference version 1 (research R-14).
+      await refresh.run();
+    });
 
   if (opts.seed !== false) await doSeed();
 
@@ -137,6 +201,8 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
     email,
     license,
     geocoder,
+    drugReference,
+    posFeed,
     hasher,
     tokens,
     limiter,
@@ -151,11 +217,21 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
     visibility,
     registration,
     scheduler,
+    refresh,
+    catalogService,
+    staleAlertService,
+    listings,
+    feedImport,
+    dashboard,
+    feedSettings,
+    feedPuller,
     async reset() {
       db.clearAll();
       storage.clear();
       email.clear();
       faults.reset();
+      drugReference.reset();
+      posFeed.reset();
       limiter.reset();
       clock.reset();
       await doSeed();

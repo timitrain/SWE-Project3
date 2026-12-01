@@ -46,3 +46,25 @@ export function formString(form: FormData, name: string): string | undefined {
   const v = form.get(name);
   return typeof v === 'string' ? v : undefined;
 }
+
+// ---------- feature 002 request-shape checks (business rules stay in L3) ----------
+import { z } from 'zod';
+
+export const catalogQuerySchema = z.object({
+  q: z.string().max(120, 'Search text must be at most 120 characters.').default(''),
+  cursor: z
+    .string()
+    .regex(/^[0-9]{1,6}$/, 'The page cursor is not valid.')
+    .nullable()
+    .default(null),
+});
+
+export const catalogIdSchema = z.string().regex(/^PF-[0-9]{6}$/, 'The catalog ID is not valid. It looks like PF-000123.');
+
+export function parseQuery<T>(req: Request, schema: z.ZodType<T>, names: string[]): T {
+  const params = new URL(req.url).searchParams;
+  const raw: Record<string, string | null> = {};
+  for (const n of names) raw[n] = params.get(n);
+  const cleaned = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== null && v !== undefined));
+  return parseWith(schema, cleaned);
+}

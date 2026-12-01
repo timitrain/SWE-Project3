@@ -1,4 +1,12 @@
 import type {
+  CatalogProduct,
+  CatalogRefresh,
+  FeedSettings,
+  Import,
+  ImportSource,
+  Listing,
+  StaleAlert,
+  SyncRecord,
   Account,
   Accessibility,
   AuditEntry,
@@ -143,6 +151,22 @@ export interface UnscopedHandle {
   revoke(input: RevokeInput): Promise<RevokeOutcome>;
   listPharmaciesNeedingLocation(): Promise<Pharmacy[]>;
   updateLocation(pharmacyId: string, patch: LocationPatch): Promise<Pharmacy | null>;
+  // ---- feature 002 (system jobs) ----
+  /**
+   * System actors only (refused for `admin:`; FR-027). Returns a scope for the pharmacy so a job uses the
+   * same scoped, validating path as a staff request. Audited.
+   */
+  scopeFor(pharmacyId: string): Promise<PharmacyScope | null>;
+  listEnabledFeedsDue(now: Date): Promise<FeedSettings[]>;
+  listVerifiedPharmaciesWithFreshness(): Promise<PharmacyFreshness[]>;
+  getOwnerAccount(pharmacyId: string): Promise<Account | null>;
+}
+
+export interface PharmacyFreshness {
+  pharmacy: Pharmacy;
+  lastCountingSyncAt: Date | null;
+  /** Decision time of the first approved registration or resubmission request. */
+  firstVerifiedAt: Date | null;
 }
 
 export interface UnscopedAccess {
@@ -188,6 +212,85 @@ export interface AuditLog {
   list(): Promise<AuditEntry[]>;
 }
 
+// ---------- feature 002: listings, imports, sync records, feed settings (pharmacy-owned, scoped) ----------
+
+export interface UpsertListingInput {
+  catalogId: string;
+  stock: number;
+  priceCents: number;
+  /** Written in the same step only when the values actually changed. */
+  syncIfChanged: SyncRecord | null;
+}
+
+export interface CommitImportInput {
+  /** The finished import (status `finished`) built by Feed Import. */
+  import: Import;
+  /** Valid rows to write to listings (empty when nothing was accepted). */
+  rows: Array<{ catalogId: string; stock: number; priceCents: number }>;
+  /** Written with the import; `counts` is true when at least one valid row was accepted. */
+  sync: SyncRecord;
+}
+
+export interface LatestImports {
+  csv: { finished: Import | null; failed: Import | null };
+  feed: { finished: Import | null; failed: Import | null };
+}
+
+/** Every method takes a PharmacyScope and never a pharmacy ID (constitution Principle II). */
+export interface PharmacyDataAccess {
+  listListings(scope: PharmacyScope): Promise<Listing[]>;
+  getListing(scope: PharmacyScope, catalogId: string): Promise<Listing | null>;
+  upsertListing(scope: PharmacyScope, input: UpsertListingInput): Promise<{ listing: Listing; changed: boolean }>;
+  /**
+   * ATOMIC: valid rows + sync record + import result. Replaces the previous finished (and failed) import
+   * of the same source. Throws and changes nothing if any step fails.
+   */
+  commitImport(scope: PharmacyScope, input: CommitImportInput): Promise<Import>;
+  /** Records a failed import (listings unchanged); replaces only the previous failed import of its source. */
+  recordFailedImport(scope: PharmacyScope, failed: Import): Promise<Import>;
+  latestImports(scope: PharmacyScope): Promise<LatestImports>;
+  getImport(scope: PharmacyScope, importId: string): Promise<Import | null>;
+  latestCountingSync(scope: PharmacyScope): Promise<SyncRecord | null>;
+  recordSync(scope: PharmacyScope, record: SyncRecord): Promise<SyncRecord>;
+  getFeedSettings(scope: PharmacyScope): Promise<FeedSettings | null>;
+  saveFeedSettings(scope: PharmacyScope, settings: FeedSettings): Promise<FeedSettings>;
+}
+
+// ---------- feature 002: catalog (system-owned, read-only to staff) ----------
+
+export interface CatalogRefreshInput {
+  run: CatalogRefresh;
+}
+
+export interface CatalogPage {
+  items: CatalogProduct[];
+  next: string | null;
+}
+
+export interface CatalogRepository {
+  search(q: string, cursor: string | null, limit: number): Promise<CatalogPage>;
+  get(catalogId: string): Promise<CatalogProduct | null>;
+  getMany(catalogIds: string[]): Promise<Map<string, CatalogProduct>>;
+  /** ATOMIC: add, update, discontinue (never delete) and reactivate, plus the refresh row. Refresh and seed only. */
+  applyRefresh(
+    products: Array<Omit<CatalogProduct, 'status' | 'refreshedAt'>>,
+    run: Omit<CatalogRefresh, 'added' | 'updated' | 'discontinued' | 'failureKind' | 'outcome'>,
+  ): Promise<CatalogRefresh>;
+  recordFailedRefresh(run: Omit<CatalogRefresh, 'added' | 'updated' | 'discontinued' | 'outcome'> & { failureKind: NonNullable<CatalogRefresh['failureKind']> }): Promise<CatalogRefresh>;
+  latestRefresh(): Promise<CatalogRefresh | null>;
+}
+
+export interface StaleAlertRepository {
+  /** Unique on (pharmacyId, periodKey) among alerts that are not `cancelled`. */
+  createIfAbsent(alert: StaleAlert): Promise<{ created: boolean; alert: StaleAlert }>;
+  get(id: string): Promise<StaleAlert | null>;
+  update(id: string, patch: Partial<Omit<StaleAlert, 'id'>>): Promise<StaleAlert>;
+  /** Cancels the pharmacy's pending alert and its outbox notification; returns how many were cancelled. */
+  cancelPendingFor(pharmacyId: string): Promise<number>;
+}
+
+export type { ImportSource };
+
 /** Everything the composition root wires up for L2 and L3. */
 export interface Database {
   accounts: AccountRepository;
@@ -198,6 +301,9 @@ export interface Database {
   outbox: NotificationOutbox;
   jobs: JobTable;
   audit: AuditLog;
+  dataAccess: PharmacyDataAccess;
+  catalog: CatalogRepository;
+  staleAlerts: StaleAlertRepository;
   /** Demo/test only: wipe all tables. */
   clearAll(): void;
 }

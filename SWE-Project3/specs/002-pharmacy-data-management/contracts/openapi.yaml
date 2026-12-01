@@ -12,7 +12,7 @@ info:
       path, query or body; another pharmacy's import or file ID returns 404.
     - Anonymous: 401. Administrator: 403. Staff with no pharmacy: 409 `no_pharmacy`.
     - Staff of a pending, verified or rejected pharmacy are all allowed (FR-029).
-    - Prices are decimal strings (never JSON numbers). A JSON number where a price string is expected is 400.
+    - Prices are decimal strings (never JSON numbers). A JSON number where a price string is expected is 422 (validation, as in feature 001).
 servers:
   - url: /api
 security:
@@ -57,9 +57,8 @@ paths:
                 price: { type: string, pattern: '^(0|[1-9][0-9]{0,4})(\.[0-9]{1,2})?$', description: Greater than 0, at most 99999.99, one or two decimals }
       responses:
         '200': { description: Saved. `changed` false when the values were identical (does not count as an update), content: { application/json: { schema: { $ref: '#/components/schemas/ListingSaved' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
         '404': { description: Catalog ID unknown, $ref: '#/components/responses/Error' }
-        '422': { description: 'Product is discontinued (refused, unless the save sets stock to 0 on an existing listing)', $ref: '#/components/responses/Error' }
+        '422': { description: 'Input rejected (the error body names the stock or price field), or the product is discontinued (refused, unless the save sets stock to 0 on an existing listing; code product_discontinued)', $ref: '#/components/responses/Error' }
   /pharmacy/dashboard:
     get:
       summary: Last successful update, freshness, latest feed attempt, and the latest CSV and feed import summaries
@@ -84,7 +83,7 @@ paths:
                 file: { type: string, format: binary, description: 'CSV, at most 4 MB (contracts/csv-format.md)' }
       responses:
         '201': { description: 'Checked and saved within this request (every file up to 10,000 rows), or rejected entirely; summary included. Whole-file rejection is 201 with outcome rejected_entirely and nothing saved. There is no background processing (FR-008a)', content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
+        '422': { $ref: '#/components/responses/ValidationError' }
         '500': { description: 'A system problem stopped the import; nothing was changed and the file can be uploaded again (FR-008c). The import is recorded as failed', $ref: '#/components/responses/Error' }
         '413': { description: 'Body larger than about 4.5 MB: stopped by the hosting platform before it reaches the app (response is not JSON). The upload screen checks the size first and shows the 4 MB whole-file rejection message' }
   /pharmacy/imports/template:
@@ -122,8 +121,7 @@ paths:
                 credential: { type: string, maxLength: 256, description: 'Optional access key. Omit to keep the stored one; send null to remove it' }
       responses:
         '200': { description: 'Test passed and feed enabled (`enabled` true)', content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '422': { description: 'Test did not pass; feed not enabled. `testOutcome` is refused (the feed said no) or unavailable (no answer)', content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
+        '422': { description: 'Either input rejected (the error body names the field), or the test did not pass and the feed is not enabled (the body is the feed state; `testOutcome` is refused when the feed said no, or unavailable when it gave no answer)', content: { application/json: { schema: { $ref: '#/components/schemas/FeedState' } } } }
     delete:
       summary: Disable the feed (settings kept, pulls stop)
       responses:

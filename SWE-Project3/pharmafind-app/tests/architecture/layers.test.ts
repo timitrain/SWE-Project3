@@ -43,9 +43,17 @@ const rel = (f: string) => path.relative(root, f).replace(/\\/g, '/');
 describe('architecture: isolation rules (constitution Principle II)', () => {
   const files = sourceFiles(path.join(root, 'src'));
 
-  it('PharmacyScope is constructed only in src/interface/access/guards.ts (and defined in ports.ts)', () => {
+  it('PharmacyScope is constructed only in guards.ts and the audited system-scope call (and defined in ports.ts)', () => {
     const offenders = files.filter((f) => /createPharmacyScope\s*\(/.test(fs.readFileSync(f, 'utf8'))).map(rel);
-    expect(offenders.sort()).toEqual(['src/data/db/ports.ts', 'src/interface/access/guards.ts'].sort());
+    expect(offenders.sort()).toEqual(['src/data/db/memory/unscoped-access.ts', 'src/data/db/ports.ts', 'src/interface/access/guards.ts'].sort());
+  });
+
+  it('only Feed Import imports the CSV reader', () => {
+    const offenders = files
+      .filter((f) => !rel(f).startsWith('src/logic/feed-import/'))
+      .filter((f) => /feed-import\/csv-format/.test(fs.readFileSync(f, 'utf8')))
+      .map(rel);
+    expect(offenders).toEqual([]);
   });
 
   it('raw in-memory tables and repositories are imported only inside src/data/db and src/composition', () => {
@@ -61,6 +69,23 @@ describe('architecture: isolation rules (constitution Principle II)', () => {
       .filter((f) => !rel(f).startsWith('src/data/') && !rel(f).startsWith('src/composition/'))
       .filter((f) => /from\s+['"]@\/data\/(db\/seed|adapters\/[^'"]+\/mock|storage\/memory-storage)['"]/.test(fs.readFileSync(f, 'utf8')))
       .map(rel);
+    expect(offenders).toEqual([]);
+  });
+});
+
+/** Principle V: no floating-point handling of prices in price code (research R-03). */
+describe('architecture: exact decimal pricing (constitution Principle V)', () => {
+  const priceFiles = sourceFiles(path.join(root, 'src')).filter((f) => {
+    const r = rel(f);
+    return r === 'src/shared/money.ts' || r.startsWith('src/logic/feed-import/') || r.startsWith('src/logic/listings/') || r === 'src/interface/http/listing-schemas.ts';
+  });
+
+  it('price code has no parseFloat, toFixed, Math.round or Number() calls', () => {
+    const offenders: string[] = [];
+    for (const f of priceFiles) {
+      const text = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      if (/\b(parseFloat|toFixed|Math\.round)\b|\bNumber\s*\(/.test(text)) offenders.push(rel(f));
+    }
     expect(offenders).toEqual([]);
   });
 });

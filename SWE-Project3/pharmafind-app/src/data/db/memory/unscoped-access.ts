@@ -1,7 +1,8 @@
 import type { Clock } from '@/shared/clock';
 import type { IdGenerator } from '@/shared/ids';
-import type { LicenseDocument, Pharmacy, RegistryResult, RequestKind, RequestStatus, VerificationRequest } from '../entities';
-import type { Actor, DecideInput, DecideOutcome, LocationPatch, RevokeInput, RevokeOutcome, UnscopedAccess, UnscopedHandle } from '../ports';
+import type { Account, FeedSettings, LicenseDocument, Pharmacy, RegistryResult, RequestKind, RequestStatus, VerificationRequest } from '../entities';
+import type { Actor, PharmacyFreshness, PharmacyScope, DecideInput, DecideOutcome, LocationPatch, RevokeInput, RevokeOutcome, UnscopedAccess, UnscopedHandle } from '../ports';
+import { createPharmacyScope } from '../ports';
 import { AUDIT_LIMIT, clone, type MemoryStore } from './store';
 
 /**
@@ -110,6 +111,43 @@ export class MemoryUnscopedAccess implements UnscopedAccess {
         const next: Pharmacy = { ...p, ...clone(patch), version: p.version + 1 };
         store.pharmacies.set(pharmacyId, next);
         return clone(next);
+      },
+      async scopeFor(pharmacyId: string): Promise<PharmacyScope | null> {
+        if (!actor.startsWith('system:')) throw new Error('scopeFor is for system jobs only');
+        audit('scope_for_pharmacy', 'pharmacy', pharmacyId);
+        const p = store.pharmacies.get(pharmacyId);
+        return p ? createPharmacyScope(p.ownerAccountId, p.id) : null;
+      },
+      async listEnabledFeedsDue(now: Date): Promise<FeedSettings[]> {
+        audit('list_enabled_feeds_due', 'feed', '*');
+        return [...store.feeds.values()]
+          .filter((f) => f.enabled && f.nextPullAt !== null && f.nextPullAt.getTime() <= now.getTime())
+          .map(clone);
+      },
+      async listVerifiedPharmaciesWithFreshness(): Promise<PharmacyFreshness[]> {
+        audit('list_verified_pharmacies_with_freshness', 'pharmacy', '*');
+        const out: PharmacyFreshness[] = [];
+        for (const pharmacy of store.pharmacies.values()) {
+          if (pharmacy.verificationStatus !== 'verified') continue;
+          let lastCountingSyncAt: Date | null = null;
+          for (const r of store.syncRecords) {
+            if (r.pharmacyId === pharmacy.id && r.counts && (!lastCountingSyncAt || r.at.getTime() > lastCountingSyncAt.getTime())) lastCountingSyncAt = r.at;
+          }
+          let firstVerifiedAt: Date | null = null;
+          for (const req of store.requests.values()) {
+            if (req.pharmacyId !== pharmacy.id || req.status !== 'approved' || !req.decidedAt) continue;
+            if (req.kind !== 'registration' && req.kind !== 'resubmission') continue;
+            if (!firstVerifiedAt || req.decidedAt.getTime() < firstVerifiedAt.getTime()) firstVerifiedAt = req.decidedAt;
+          }
+          out.push({ pharmacy: clone(pharmacy), lastCountingSyncAt: lastCountingSyncAt ? new Date(lastCountingSyncAt) : null, firstVerifiedAt: firstVerifiedAt ? new Date(firstVerifiedAt) : null });
+        }
+        return out;
+      },
+      async getOwnerAccount(pharmacyId: string): Promise<Account | null> {
+        audit('get_owner_account', 'pharmacy', pharmacyId);
+        const p = store.pharmacies.get(pharmacyId);
+        const a = p ? store.accounts.get(p.ownerAccountId) : undefined;
+        return a ? clone(a) : null;
       },
     };
   }

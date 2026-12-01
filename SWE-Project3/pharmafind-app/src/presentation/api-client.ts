@@ -47,6 +47,10 @@ export async function api<T = unknown>(path: string, opts: RequestOptions = {}):
   } catch {
     // non-JSON body
   }
+  if (res.status === 413 && data === null) {
+    // The hosting platform stops a body over about 4.5 MB before it reaches the app (research R-05).
+    throw new ApiError(413, 'file_too_large', 'The file is larger than 4 MB. Nothing was saved. Split it into smaller files.');
+  }
   if (!res.ok) {
     const e = (data as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null)?.error;
     const retry = res.headers.get('Retry-After');

@@ -3,6 +3,9 @@ import type { IdGenerator } from '@/shared/ids';
 import type { Database } from '../ports';
 import { MemoryAccountRepository } from './account-repository';
 import { MemoryAuditLog } from './audit-log';
+import { MemoryCatalogRepository } from './catalog-repository';
+import { MemoryPharmacyDataAccess } from './pharmacy-data-access';
+import { MemoryStaleAlertRepository } from './stale-alert-repository';
 import { MemoryJobTable } from './job-table';
 import { MemoryNotificationOutbox } from './notification-outbox';
 import { MemoryPharmacyScopedAccess } from './pharmacy-scoped-access';
@@ -23,6 +26,9 @@ export function createMemoryDatabase(clock: Clock, ids: IdGenerator): Database {
     outbox: new MemoryNotificationOutbox(store),
     jobs: new MemoryJobTable(store),
     audit: new MemoryAuditLog(store),
+    dataAccess: new MemoryPharmacyDataAccess(store, clock, ids),
+    catalog: new MemoryCatalogRepository(store),
+    staleAlerts: new MemoryStaleAlertRepository(store),
     clearAll: () => store.clear(),
   };
 }

@@ -63,7 +63,7 @@ export function AdminRequestList() {
       ) : items.length === 0 ? (
         <p>There are no requests to show.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full border-collapse text-left" data-testid="request-table">
             <caption className="mb-2 text-left font-semibold">Verification requests ({items.length})</caption>
             <thead>

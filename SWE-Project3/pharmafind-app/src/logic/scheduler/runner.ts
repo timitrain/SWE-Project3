@@ -16,6 +16,11 @@ export interface JobDefinition {
   type: JobType;
   intervalMinutes: number;
   run: () => Promise<Record<string, unknown>>;
+  /**
+   * Optional: minutes until the next run, chosen from the job's own summary (for example a failed catalog
+   * refresh is retried sooner than the next night). Defaults to `intervalMinutes`.
+   */
+  nextDelayMinutes?: (summary: Record<string, unknown>) => number | undefined;
 }
 
 export interface JobResult {
@@ -63,7 +68,8 @@ export class JobRunner {
     try {
       const summary = await def.run();
       const done = this.clock.now();
-      await this.table.upsert({ ...base, status: 'idle', lastRunAt: done, nextRunAt: addMinutes(done, def.intervalMinutes), lastError: null });
+      const delay = def.nextDelayMinutes?.(summary) ?? def.intervalMinutes;
+      await this.table.upsert({ ...base, status: 'idle', lastRunAt: done, nextRunAt: addMinutes(done, delay), lastError: null });
       return { job: name, ok: true, summary };
     } catch (e) {
       const done = this.clock.now();

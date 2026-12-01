@@ -4,6 +4,7 @@ import type { IdGenerator } from '@/shared/ids';
 import type { FileStorage } from '../storage/port';
 import type { Account, Accessibility, Address, GeoPoint, LicenseDocument, Pharmacy, RequestStatus, VerificationRequest, VerificationStatus } from './entities';
 import type { Database } from './ports';
+import { SEED_FEEDS, SEED_LAST_UPDATE_HOURS_AGO, SEED_LISTINGS, type SeedOwner } from './seed-data';
 
 /**
  * Deterministic demo seed (plan T041, data-model.md "Seed data"): one administrator and staff accounts
@@ -127,6 +128,7 @@ export async function seedDatabase(d: SeedDeps): Promise<void> {
   for (const k of ['newStaff', 'pendingStaff', 'verifiedStaff', 'verifiedStaff2', 'rejectedStaff'] as const) await make(k, 'staff');
 
   const adminId = accountIds.get('admin');
+  const pharmacyIds = new Map<keyof typeof SEED_ACCOUNTS, string>();
   for (const sp of PHARMACIES) {
     const ownerId = accountIds.get(sp.owner);
     if (!ownerId || !adminId) continue;
@@ -197,5 +199,45 @@ export async function seedDatabase(d: SeedDeps): Promise<void> {
       uploadedAt: daysAgo(25),
     };
     await d.db.scoped.registerPharmacy(ownerId, { pharmacy, request, document });
+    pharmacyIds.set(sp.owner, pharmacyId);
+  }
+
+  // Feature 002 demo data (data-model.md "Seed data (demo)"): listings, sync records and a feed. The catalog is
+  // loaded afterwards by a real refresh from the mock drug reference (research R-14).
+  const system = d.db.unscoped.forActor('system:seed');
+  for (const owner of Object.keys(SEED_LISTINGS) as SeedOwner[]) {
+    const pharmacyId = pharmacyIds.get(owner);
+    if (!pharmacyId) continue;
+    const scope = await system.scopeFor(pharmacyId);
+    if (!scope) continue;
+    for (const l of SEED_LISTINGS[owner]) {
+      await d.db.dataAccess.upsertListing(scope, { catalogId: l.catalogId, stock: l.stock, priceCents: l.priceCents, syncIfChanged: null });
+    }
+    const hoursAgo = SEED_LAST_UPDATE_HOURS_AGO[owner];
+    if (hoursAgo !== undefined) {
+      await d.db.dataAccess.recordSync(scope, {
+        id: d.ids.next('syn'),
+        pharmacyId,
+        source: 'manual',
+        at: new Date(now.getTime() - hoursAgo * 3_600_000),
+        counts: true,
+        importId: null,
+      });
+    }
+    const feed = SEED_FEEDS[owner];
+    if (feed) {
+      await d.db.dataAccess.saveFeedSettings(scope, {
+        pharmacyId,
+        address: feed.address,
+        intervalMinutes: feed.intervalMinutes,
+        credentialCipher: null,
+        credentialLast4: null,
+        enabled: true,
+        lastTest: { at: daysAgo(1), outcome: 'passed' },
+        lastPull: null,
+        nextPullAt: now,
+        updatedAt: now,
+      });
+    }
   }
 }

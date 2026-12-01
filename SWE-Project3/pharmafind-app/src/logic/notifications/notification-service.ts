@@ -31,8 +31,45 @@ export interface NotificationDeps {
   logger: Logger;
 }
 
+/** Consulted before every send or retry; returning false cancels the notification (feature 002 send guard). */
+export type SendGuard = (n: Notification) => Promise<boolean>;
+/** Told after each send attempt (used to keep a stale alert's status and attempts current). */
+export type AttemptListener = (n: Notification, delivered: boolean) => Promise<void>;
+
 export class NotificationService {
+  private readonly guards = new Map<NotificationType, SendGuard>();
+  private readonly listeners = new Map<NotificationType, AttemptListener>();
+
   constructor(private readonly d: NotificationDeps) {}
+
+  registerGuard(type: NotificationType, guard: SendGuard): void {
+    this.guards.set(type, guard);
+  }
+
+  registerListener(type: NotificationType, listener: AttemptListener): void {
+    this.listeners.set(type, listener);
+  }
+
+  /** Stale-data alert email to the pharmacy's owner (feature 002, FR-022). Stays queued on failure. */
+  async queueStaleAlert(input: {
+    accountId: string;
+    pharmacyName: string;
+    lastUpdated: Date;
+    alertId: string;
+  }): Promise<{ notificationId: string | null; delivered: boolean }> {
+    const account = await this.d.accounts.findById(input.accountId);
+    if (!account) return { notificationId: null, delivered: false };
+    const subject = 'Your Pharmafind stock and price data is out of date';
+    const body =
+      `The stock and price data for ${input.pharmacyName} is out of date. It was last updated on ${input.lastUpdated.toISOString()}.
+` +
+      'Consumers see it labeled as likely out of date until you update it. Update it in your pharmacy portal by manual entry, a CSV upload or your automatic feed.';
+    const r = await this.enqueueAndSend(
+      { recipientAccountId: input.accountId, type: 'stale_alert', subject, body, relatedRequestId: null, relatedCodeId: null, relatedAlertId: input.alertId },
+      account.email,
+    );
+    return { notificationId: r.notificationId, delivered: r.delivered };
+  }
 
   /** Sends a security-code email. Returns whether it was delivered at once; on failure it stays queued. */
   async queueSecurityCode(input: {
@@ -45,13 +82,13 @@ export class NotificationService {
     const subject = input.purpose === 'confirm_email' ? 'Your Pharmafind confirmation code' : 'Your Pharmafind password reset code';
     const intro = input.purpose === 'confirm_email' ? 'Use this code to confirm your email address' : 'Use this code to reset your password';
     const body = `${intro}: ${input.code}\nThe code is valid for ${this.d.config.codeTtlMinutes} minutes. If you did not ask for it, ignore this email.`;
-    return this.enqueueAndSend({ recipientAccountId: input.accountId, type: 'security_code', subject, body, relatedRequestId: null, relatedCodeId: input.codeId }, input.email);
+    return this.enqueueAndSend({ recipientAccountId: input.accountId, type: 'security_code', subject, body, relatedRequestId: null, relatedCodeId: input.codeId, relatedAlertId: null }, input.email);
   }
 
   /** Rejection, revocation and accessibility-rejection emails (FR-020a, FR-021b). Failures stay queued. */
   async queueDecisionEmail(input: {
     accountId: string;
-    type: Exclude<NotificationType, 'security_code'>;
+    type: Exclude<NotificationType, 'security_code' | 'stale_alert'>;
     pharmacyName: string;
     reason: string;
     requestId: string;
@@ -70,7 +107,7 @@ export class NotificationService {
     };
     const body = `${lines[input.type]}\nReason: ${input.reason}\nYou can see this in your pharmacy portal${input.type === 'accessibility_rejection' ? '' : ' and resubmit with corrections'}.`;
     const r = await this.enqueueAndSend(
-      { recipientAccountId: input.accountId, type: input.type, subject: subjects[input.type], body, relatedRequestId: input.requestId, relatedCodeId: null },
+      { recipientAccountId: input.accountId, type: input.type, subject: subjects[input.type], body, relatedRequestId: input.requestId, relatedCodeId: null, relatedAlertId: null },
       account.email,
     );
     return { delivered: r.delivered };
@@ -96,6 +133,7 @@ export class NotificationService {
       }
       const delivered = await this.send(n, account.email);
       if (delivered) sent++;
+      else if ((await this.d.outbox.findById(n.id))?.status === 'cancelled') skipped++;
       else stillPending++;
     }
     return { sent, skipped, stillPending };
@@ -120,7 +158,7 @@ export class NotificationService {
   // ---------- internals ----------
 
   private async enqueueAndSend(
-    base: Pick<Notification, 'recipientAccountId' | 'type' | 'subject' | 'body' | 'relatedRequestId' | 'relatedCodeId'>,
+    base: Pick<Notification, 'recipientAccountId' | 'type' | 'subject' | 'body' | 'relatedRequestId' | 'relatedCodeId' | 'relatedAlertId'>,
     toEmail: string,
   ): Promise<{ delivered: boolean; notificationId: string }> {
     const now = this.d.clock.now();
@@ -139,6 +177,11 @@ export class NotificationService {
   }
 
   private async send(n: Notification, toEmail: string): Promise<boolean> {
+    const guard = this.guards.get(n.type);
+    if (guard && !(await guard(n))) {
+      await this.d.outbox.update(n.id, { status: 'cancelled', nextAttemptAt: null });
+      return false;
+    }
     const result = await callAdapter(
       'email',
       'sendEmail',
@@ -154,6 +197,7 @@ export class NotificationService {
         nextAttemptAt: null,
         body: n.type === 'security_code' ? CODE_PLACEHOLDER : n.body,
       });
+      await this.listeners.get(n.type)?.(n, true);
       return true;
     }
     await this.d.outbox.update(n.id, {
@@ -161,6 +205,7 @@ export class NotificationService {
       retryCount: n.retryCount + 1,
       nextAttemptAt: addMinutes(now, this.d.config.emailRetryMinutes),
     });
+    await this.listeners.get(n.type)?.({ ...n, retryCount: n.retryCount + 1 }, false);
     return false;
   }
 
