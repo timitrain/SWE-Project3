@@ -44,7 +44,7 @@ describe('GET /api/catalog (US6, FR-033)', () => {
     expect(p2.items).toHaveLength(15);
     expect(p2.next).toBeNull();
     const first = p1.items[0] as Product & Record<string, unknown>;
-    for (const k of ['dosageForm', 'strength', 'packSize', 'prescriptionOnly', 'generalInfo', 'status']) expect(k in first).toBe(true);
+    for (const k of ['dosageForm', 'strength', 'packSize', 'prescriptionOnly', 'prescriptionLabel', 'generalInfo', 'status']) expect(k in first).toBe(true);
   });
 
   it('labels discontinued products', async () => {

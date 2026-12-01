@@ -1,18 +1,17 @@
 import type { Metadata } from 'next';
-import { PublicPharmacyList } from '@/presentation/forms/PublicPharmacyList';
+import { SearchApp } from '@/presentation/search/SearchApp';
 
-export const metadata: Metadata = { title: 'Verified pharmacies' };
+export const metadata: Metadata = { title: 'Find medicine' };
 
 /**
- * INTERIM page: it only exists so "only verified pharmacies are visible to consumers" can be tested before
- * search exists (plan T095). Feature 003 (consumer search) MUST remove this page rather than build a second one.
+ * The consumer search screen (feature 003). It replaces the interim verified-pharmacy list of feature 001; there is
+ * no second page. Everything the visitor does happens in this one page so their location never enters a URL.
  */
-export default function VerifiedPharmaciesPage() {
+export default function FindMedicinePage() {
   return (
     <>
-      <h1 className="mb-2 text-2xl font-bold">Verified pharmacies</h1>
-      <p className="mb-4">These pharmacies have been checked by an administrator. No account is needed to see this list.</p>
-      <PublicPharmacyList />
+      <h1 className="mb-2 text-2xl font-bold">Find medicine</h1>
+      <SearchApp />
     </>
   );
 }

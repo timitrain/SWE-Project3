@@ -1,5 +1,6 @@
 import type { CatalogProduct } from '@/data/db/entities';
 import type { CatalogRepository } from '@/data/db/ports';
+import { prescriptionLabel, type PrescriptionLabel } from '@/logic/listings/consumer-view';
 import { catalogUnknown } from '@/shared/errors';
 
 /** What staff see of a catalog product (read-only). Cites data-model.md CatalogProduct.status. */
@@ -11,6 +12,8 @@ export interface CatalogProductView {
   strength: string;
   packSize: string;
   prescriptionOnly: boolean;
+  /** The one shared label, built in L3 so screens never hard-code it. */
+  prescriptionLabel: PrescriptionLabel;
   generalInfo: string;
   status: 'active' | 'discontinued';
 }
@@ -23,6 +26,7 @@ export const toProductView = (p: CatalogProduct): CatalogProductView => ({
   strength: p.strength,
   packSize: p.packSize,
   prescriptionOnly: p.prescriptionOnly,
+  prescriptionLabel: prescriptionLabel(p.prescriptionOnly),
   generalInfo: p.generalInfo,
   status: p.status,
 });

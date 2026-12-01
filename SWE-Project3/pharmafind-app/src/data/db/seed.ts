@@ -26,6 +26,8 @@ export const SEED_ACCOUNTS = {
   pendingStaff: 'pending.staff@pharmafind.demo',
   verifiedStaff: 'verified.staff@pharmafind.demo',
   verifiedStaff2: 'verified2.staff@pharmafind.demo',
+  verifiedStaff3: 'verified3.staff@pharmafind.demo',
+  verifiedStaff4: 'verified4.staff@pharmafind.demo',
   rejectedStaff: 'rejected.staff@pharmafind.demo',
 } as const;
 
@@ -44,6 +46,8 @@ interface SeedPharmacy {
   status: VerificationStatus;
   rejectionReason: string | null;
   contactEmail: string | null;
+  /** A change to the accessibility answer awaiting administrator review (feature 003 demo). */
+  pendingAccessibility?: Accessibility;
 }
 
 const PHARMACIES: SeedPharmacy[] = [
@@ -72,6 +76,33 @@ const PHARMACIES: SeedPharmacy[] = [
     status: 'verified',
     rejectionReason: null,
     contactEmail: null,
+  },
+  {
+    owner: 'verifiedStaff3',
+    name: 'Birch Lane Pharmacy',
+    phone: '(214) 555-0105',
+    address: { line1: '88 Birch Ln', city: 'Lakeside', state: 'TX', postalCode: '75005' },
+    point: { lat: 32.8, lng: -96.77 },
+    license: 'PH-TX-100238',
+    claimed: 'unknown',
+    reviewed: null,
+    status: 'verified',
+    rejectionReason: null,
+    contactEmail: 'care@birchlane.example',
+  },
+  {
+    owner: 'verifiedStaff4',
+    name: 'Ridge Road Health',
+    phone: '(214) 555-0106',
+    address: { line1: '600 Ridge Rd', city: 'Lakeside', state: 'TX', postalCode: '75006' },
+    point: { lat: 32.93, lng: -96.64 },
+    license: 'PH-TX-100239',
+    claimed: 'no',
+    reviewed: 'yes',
+    status: 'verified',
+    rejectionReason: null,
+    contactEmail: null,
+    pendingAccessibility: 'no',
   },
   {
     owner: 'pendingStaff',
@@ -125,7 +156,7 @@ export async function seedDatabase(d: SeedDeps): Promise<void> {
     accountIds.set(key, account.id);
   };
   await make('admin', 'admin');
-  for (const k of ['newStaff', 'pendingStaff', 'verifiedStaff', 'verifiedStaff2', 'rejectedStaff'] as const) await make(k, 'staff');
+  for (const k of ['newStaff', 'pendingStaff', 'verifiedStaff', 'verifiedStaff2', 'verifiedStaff3', 'verifiedStaff4', 'rejectedStaff'] as const) await make(k, 'staff');
 
   const adminId = accountIds.get('admin');
   const pharmacyIds = new Map<keyof typeof SEED_ACCOUNTS, string>();
@@ -152,7 +183,7 @@ export async function seedDatabase(d: SeedDeps): Promise<void> {
       locationRetryAt: null,
       accessibilityClaimed: sp.claimed,
       accessibilityReviewed: sp.reviewed,
-      accessibilityPendingReview: null,
+      accessibilityPendingReview: sp.pendingAccessibility ?? null,
       verificationStatus: sp.status,
       latestRejectionReason: sp.rejectionReason,
       verifiedAt: sp.status === 'verified' ? daysAgo(20) : null,
@@ -223,6 +254,45 @@ export async function seedDatabase(d: SeedDeps): Promise<void> {
         counts: true,
         importId: null,
       });
+    }
+    if (owner === 'verifiedStaff4') {
+      // An accessibility-only change awaiting review: consumers keep seeing the last reviewed value ("yes")
+      // until an administrator approves it. Submitted after the seeded pending registration, so the
+      // administrator list still starts with that registration.
+      const pharmacy = await system.getPharmacy(pharmacyId);
+      if (pharmacy) {
+        await d.db.scoped.submitChange(scope, {
+          expectedVersion: pharmacy.version,
+          patch: {},
+          newRequest: {
+            id: d.ids.next('req'),
+            pharmacyId,
+            kind: 'accessibility_change',
+            status: 'pending',
+            submittedAt: new Date(now.getTime() - 3_600_000),
+            submission: {
+              name: pharmacy.name,
+              phone: pharmacy.phone,
+              contactEmail: pharmacy.contactEmail,
+              address: pharmacy.address,
+              licenseNumber: pharmacy.licenseNumber,
+              accessibility: 'no',
+            },
+            currentReviewedAccessibility: 'yes',
+            requestedAccessibility: 'no',
+            documentId: null,
+            registryResult: null,
+            decidedBy: null,
+            decidedAt: null,
+            reason: null,
+            overrideReason: null,
+            revokedBy: null,
+            revokedAt: null,
+            revokeReason: null,
+            version: 1,
+          },
+        });
+      }
     }
     const feed = SEED_FEEDS[owner];
     if (feed) {

@@ -69,9 +69,29 @@ consumer preview and the read-only product catalog.
 - **Demo controls** also switch the simulated drug reference (versions 1 to 3) and make the drug reference and the
   point-of-sale feeds unavailable or slow.
 
+## Consumer search and compare (feature 003)
+
+Anyone can open **Find medicine** (`/pharmacies`, also the home page button and the installed app's start page) with no login.
+
+- **Search**: type a medicine (brand or generic, a prefix is enough) and a location (the browser's current location, or a typed address).
+  Results are verified pharmacies with the medicine in stock, nearest first, **20 pharmacies per page** ("Show more pharmacies").
+  Each line shows the exact presentation, price, stock status, the pharmacy's single last-updated time ("Likely out of date" after
+  24 hours), the verified badge, the prescription label and the reviewed wheelchair note. Filter by wheelchair access, compare two
+  to four results of the same medicine, open pharmacy details, or ask for directions.
+- **Demo help** (demo mode): the search page lists the addresses the mock geocoder knows and a **Use demo location** button
+  (inside the demo city) so you can try every flow without typing real data.
+- **Public routes** (all `POST`, JSON, `no-store`, no cookie): `/api/public/search`, `/api/public/compare`,
+  `/api/public/pharmacies/{pharmacyId}`, `/api/public/directions`. Rate limits per caller address per minute: 30 searches, 120
+  other, 30 directions (override with `PUBLIC_RATE_*`, see `.env.example`).
+- **Directions** use a mock adapter that returns a map link opened in the visitor's own maps app (no map SDK). It is called only
+  when the visitor asks. `/demo` has a "Directions (maps) service" fault control.
+- **Privacy**: the visitor's location and search words are never stored, never put in a URL and never logged; nothing is written to
+  browser storage; going offline clears every result from the screen.
+- Details: `../specs/003-consumer-search-compare/quickstart.md`.
+
 ## Demo controls (`DEMO_MODE=true` only)
 
-- `/demo`: advance the demo clock, switch a simulated outside system (email, licensing registry, geocoding, drug reference, point-of-sale feeds) to *unavailable* or *too slow*, choose the simulated drug reference version, run the scheduled jobs now (all, or one by name), reset the data.
+- `/demo`: advance the demo clock, switch a simulated outside system (email, licensing registry, geocoding, drug reference, point-of-sale feeds, directions) to *unavailable* or *too slow*, choose the simulated drug reference version, run the scheduled jobs now (all, or one by name), reset the data.
 - `/demo/mailbox`: the mock email outbox, to read security codes.
 
 ## Deploying to Vercel

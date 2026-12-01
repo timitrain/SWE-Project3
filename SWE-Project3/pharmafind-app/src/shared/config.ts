@@ -27,6 +27,19 @@ export interface AppConfig {
   feedMaxIntervalMinutes: number;
   catalogRetryMinutes: number;
   staleHours: number;
+  /** Feature 003 (data-model.md "Configuration values (additions to AppConfig)"). */
+  publicRateLimit: { windowSeconds: number; search: number; other: number; directions: number };
+  searchPageSize: number;
+  compareMin: number;
+  compareMax: number;
+  termMinLength: number;
+  termMaxLength: number;
+  regionCenter: { lat: number; lng: number };
+  regionRadiusMiles: number;
+  /** Mock Directions adapter only: transit has no route beyond this straight-line distance. */
+  transitMaxMiles: number;
+  /** Demo-mode "Use demo location": fixed coordinates inside the demo city. */
+  demoLocation: { lat: number; lng: number };
   rateLimit: {
     windowSeconds: number;
     signup: number;
@@ -58,6 +71,16 @@ export const defaultConfig: Omit<AppConfig, 'sessionSecret' | 'codePepper' | 'cr
   feedMaxIntervalMinutes: 1440,
   catalogRetryMinutes: 60,
   staleHours: 24,
+  publicRateLimit: { windowSeconds: 60, search: 30, other: 120, directions: 30 },
+  searchPageSize: 20,
+  compareMin: 2,
+  compareMax: 4,
+  termMinLength: 2,
+  termMaxLength: 60,
+  regionCenter: { lat: 32.81, lng: -96.78 },
+  regionRadiusMiles: 40,
+  transitMaxMiles: 15,
+  demoLocation: { lat: 32.8112, lng: -96.7855 },
   rateLimit: { windowSeconds: 600, signup: 10, codeRequest: 10, codeGuess: 30, login: 30 },
 };
 
@@ -70,6 +93,12 @@ function requireSecret(env: NodeJS.ProcessEnv, name: string, minLength: number):
   return value;
 }
 
+function positiveInt(value: string | undefined, fallback: number): number {
+  if (!value || !/^[0-9]{1,6}$/.test(value)) return fallback;
+  const n = Number.parseInt(value, 10);
+  return n > 0 ? n : fallback;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<AppConfig> = {}): AppConfig {
   const base: AppConfig = {
     ...defaultConfig,
@@ -80,6 +109,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     cronSecret: requireSecret(env, 'CRON_SECRET', 8),
     feedSecret: requireSecret(env, 'FEED_SECRET', 32),
     seedPassword: env.DEMO_SEED_PASSWORD && env.DEMO_SEED_PASSWORD.length > 0 ? env.DEMO_SEED_PASSWORD : defaultConfig.seedPassword,
+    publicRateLimit: {
+      ...defaultConfig.publicRateLimit,
+      search: positiveInt(env.PUBLIC_RATE_SEARCH, defaultConfig.publicRateLimit.search),
+      other: positiveInt(env.PUBLIC_RATE_OTHER, defaultConfig.publicRateLimit.other),
+      directions: positiveInt(env.PUBLIC_RATE_DIRECTIONS, defaultConfig.publicRateLimit.directions),
+    },
   };
-  return { ...base, ...overrides, rateLimit: { ...base.rateLimit, ...(overrides.rateLimit ?? {}) } };
+  return {
+    ...base,
+    ...overrides,
+    rateLimit: { ...base.rateLimit, ...(overrides.rateLimit ?? {}) },
+    publicRateLimit: { ...base.publicRateLimit, ...(overrides.publicRateLimit ?? {}) },
+  };
 }

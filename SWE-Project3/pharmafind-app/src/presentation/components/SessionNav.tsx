@@ -33,7 +33,7 @@ export function SessionNav() {
 
   return (
     <nav aria-label="Main" className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Link href="/pharmacies">Verified pharmacies</Link>
+      <Link href="/pharmacies">Find medicine</Link>
       {session?.role === 'admin' ? (
         <Link href="/admin/requests">Review requests</Link>
       ) : session?.role === 'staff' ? (

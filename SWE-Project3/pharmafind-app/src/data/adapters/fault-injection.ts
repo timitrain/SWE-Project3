@@ -3,8 +3,8 @@
  * a mock adapter to `unavailable` or `slow` (slower than the adapter timeout) on demand.
  */
 export type FaultMode = 'none' | 'unavailable' | 'slow';
-export type AdapterName = 'email' | 'license-check' | 'geocoding' | 'drug-reference' | 'pos-feed';
-export const ADAPTER_NAMES: AdapterName[] = ['email', 'license-check', 'geocoding', 'drug-reference', 'pos-feed'];
+export type AdapterName = 'email' | 'license-check' | 'geocoding' | 'drug-reference' | 'pos-feed' | 'directions';
+export const ADAPTER_NAMES: AdapterName[] = ['email', 'license-check', 'geocoding', 'drug-reference', 'pos-feed', 'directions'];
 
 export class FaultInjector {
   private modes = new Map<AdapterName, FaultMode>();
@@ -30,6 +30,7 @@ export class FaultInjector {
       geocoding: this.get('geocoding'),
       'drug-reference': this.get('drug-reference'),
       'pos-feed': this.get('pos-feed'),
+      directions: this.get('directions'),
     };
   }
 

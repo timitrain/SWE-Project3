@@ -30,6 +30,10 @@ export default defineConfig({
       CRON_SECRET: 'e2e-cron-secret-not-for-production',
       FEED_SECRET: 'e2e-feed-secret-not-for-production-0123456789',
       DEMO_SEED_PASSWORD: 'Demo-Pass1!',
+      // The end-to-end and axe runs make many searches from one address; the real limits are tested in Vitest.
+      PUBLIC_RATE_SEARCH: '100000',
+      PUBLIC_RATE_OTHER: '100000',
+      PUBLIC_RATE_DIRECTIONS: '100000',
       NODE_ENV: 'production',
     },
   },

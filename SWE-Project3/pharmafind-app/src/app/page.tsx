@@ -11,9 +11,9 @@ export default function HomePage() {
       <ul className="grid list-none gap-4 p-0 sm:grid-cols-3">
         <li className="pf-card">
           <h2 className="mb-1 text-lg font-bold">For the public</h2>
-          <p className="mb-3">See the verified pharmacies. No account needed.</p>
+          <p className="mb-3">Search for a medicine near you and see which verified pharmacies have it in stock. No account needed.</p>
           <Link href="/pharmacies" className="pf-btn">
-            Verified pharmacies
+            Find medicine
           </Link>
         </li>
         <li className="pf-card">

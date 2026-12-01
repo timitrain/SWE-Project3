@@ -124,3 +124,196 @@ test('@mobile the pharmacy data screens reflow at 320 px without horizontal page
     await expectNoA11yViolations(page, `${path} at 320px`);
   }
 });
+
+// ---------- feature 003: consumer search screens ----------
+test('axe: the search screen idle, with the demo help box, and its mobile reflow', async ({ page }) => {
+  await page.goto('/pharmacies');
+  await expect(page.getByRole('heading', { level: 1, name: 'Find medicine' })).toBeVisible();
+  await expect(page.getByTestId('demo-help')).toBeVisible();
+  await expectNoA11yViolations(page, 'search idle with demo help');
+  await expect(page.getByTestId('disclaimer')).toBeVisible();
+  // keyboard focus order: medicine field, then the location button, then the address fields
+  await page.getByLabel(/^Medicine name/).focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Use my current location' })).toBeFocused();
+});
+
+test('@mobile the search screen and results reflow at 320 px without horizontal page scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/pharmacies');
+  const overflow = async () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(await overflow(), 'search form overflow').toBeLessThanOrEqual(1);
+  await expectNoA11yViolations(page, 'search form at 320px');
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByRole('button', { name: 'Use demo location' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /^Results for/ })).toBeVisible();
+  expect(await overflow(), 'results overflow').toBeLessThanOrEqual(1);
+  await expectNoA11yViolations(page, 'results at 320px');
+});
+
+test('axe: results in each trust state (fresh, stale, prescription, accessible, not, unknown, two medicines) and the line layout at 320 px', async ({ page }) => {
+  for (const term of ['painease', 'cardiostat', 'ca']) {
+    await page.goto('/pharmacies');
+    await page.getByLabel(/^Medicine name/).fill(term);
+    await page.getByRole('button', { name: 'Use demo location' }).click();
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /^Results for/ })).toBeVisible();
+    await expectNoA11yViolations(page, `results for ${term}`);
+  }
+});
+
+test('@mobile the trust details of each line reflow at 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByRole('button', { name: 'Use demo location' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('result-line').first()).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await expectNoA11yViolations(page, 'trust details at 320px');
+});
+
+test('axe: results with the wheelchair filter on, the hidden-count message and the none-accessible message', async ({ page }) => {
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByRole('button', { name: 'Use demo location' }).click();
+  await page.getByLabel('Show only wheelchair accessible pharmacies').check();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('notices')).toContainText('left out');
+  await expectNoA11yViolations(page, 'filter on with hidden count');
+  await page.getByRole('button', { name: 'Change your search' }).click();
+  await page.getByLabel(/^Medicine name/).fill('acidoff');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('outcome-message')).toContainText('wheelchair accessible');
+  await expectNoA11yViolations(page, 'filter on none accessible');
+});
+
+test('axe: comparison table, pharmacy details, selection message, and both at 320 px', async ({ page }) => {
+  for (const width of [1024, 320]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto('/pharmacies');
+    await page.getByLabel(/^Medicine name/).fill('painease');
+    await page.getByRole('button', { name: 'Use demo location' }).click();
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByRole('checkbox', { name: /^Compare Main Street.*200 mg/ }).check();
+    await page.getByRole('checkbox', { name: /^Compare Oak Avenue.*200 mg/ }).check();
+    await page.getByRole('button', { name: /Compare selected/ }).click();
+    await expect(page.getByTestId('compare-table')).toBeVisible();
+    await expectNoA11yViolations(page, `comparison at ${width}`);
+    await page.getByRole('button', { name: /Pharmacy details for Main Street/ }).click();
+    await expect(page.getByTestId('details')).toBeVisible();
+    await expectNoA11yViolations(page, `details at ${width}`);
+  }
+});
+
+test('axe: directions panel idle, route link, service unavailable, mode unavailable, in results, comparison and details', async ({ page, request, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 30.2672, longitude: -97.7431 });
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByRole('button', { name: 'Use my current location' }).click();
+  await expect(page.getByTestId('origin-chosen')).toBeVisible();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  const panel = page.getByTestId('pharmacy-result').first().getByTestId('directions-panel');
+  await expectNoA11yViolations(page, 'directions idle in results');
+  await panel.getByRole('button', { name: /Get directions/ }).click();
+  await expect(panel.getByTestId('directions-link')).toBeVisible();
+  await expectNoA11yViolations(page, 'directions route link');
+  await panel.getByLabel('Public transit').check();
+  await panel.getByRole('button', { name: /Get directions/ }).click();
+  await expect(panel.getByTestId('directions-result')).toContainText('not available for this trip');
+  await expectNoA11yViolations(page, 'directions mode unavailable');
+  await request.post('/api/demo/faults', { data: { adapter: 'directions', mode: 'unavailable' } });
+  await panel.getByLabel('Driving').check();
+  await panel.getByRole('button', { name: /Get directions/ }).click();
+  await expect(panel.getByTestId('directions-result')).toContainText('unavailable right now');
+  await expectNoA11yViolations(page, 'directions service unavailable');
+  await page.getByRole('checkbox', { name: /^Compare/ }).nth(0).check();
+  await page.getByRole('checkbox', { name: /^Compare/ }).nth(1).check();
+  await page.getByRole('button', { name: /Compare selected/ }).click();
+  await expect(page.getByTestId('compare-table')).toBeVisible();
+  await expectNoA11yViolations(page, 'directions in comparison');
+  await page.getByRole('button', { name: /Pharmacy details for/ }).first().click();
+  await expect(page.getByTestId('details')).toBeVisible();
+  await expectNoA11yViolations(page, 'directions in details');
+  await request.post('/api/demo/faults', { data: { adapter: 'directions', mode: 'none' } });
+});
+
+test('axe: distance-unavailable notice, covered-area notice, address not found, offline message and /offline', async ({ page, request, context }) => {
+  await request.post('/api/demo/faults', { data: { adapter: 'geocoding', mode: 'unavailable' } });
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByLabel('Street address').fill('12 Willow Ct');
+  await page.getByLabel('ZIP code').fill('75001');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('notices')).toContainText('alphabetical');
+  await expectNoA11yViolations(page, 'distance unavailable notice');
+  await request.post('/api/demo/faults', { data: { adapter: 'geocoding', mode: 'none' } });
+  await page.getByRole('button', { name: 'Change your search' }).click();
+  await page.getByLabel('Street address').fill('1 Nowhere Pl');
+  await page.getByLabel('ZIP code').fill('75099');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByRole('alert').first()).toBeVisible();
+  await expectNoA11yViolations(page, 'address not found');
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 30.2672, longitude: -97.7431 });
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByRole('button', { name: 'Use my current location' }).click();
+  await expect(page.getByTestId('origin-chosen')).toBeVisible();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('notices')).toContainText('outside the area');
+  await expectNoA11yViolations(page, 'covered area notice');
+  await context.setOffline(true);
+  await expect(page.getByTestId('offline-message')).toContainText('offline');
+  await expectNoA11yViolations(page, 'offline message');
+  await context.setOffline(false);
+  await page.goto('/offline');
+  await expectNoA11yViolations(page, 'offline page');
+});
+
+test('the pharmacist notice is on every consumer view and every status is stated as text', async ({ page, context }) => {
+  const notice = page.getByTestId('disclaimer');
+  await page.goto('/pharmacies');
+  await expect(notice).toBeVisible();
+  await page.getByLabel(/^Medicine name/).fill('painease');
+  await page.getByRole('button', { name: 'Use demo location' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByTestId('results')).toBeVisible();
+  await expect(notice).toBeVisible();
+  const body = page.getByTestId('results');
+  for (const label of ['In stock', 'Verified pharmacy', 'Likely out of date', 'Available without a prescription', 'Wheelchair accessible', 'Not wheelchair accessible']) {
+    await expect(body.getByText(label, { exact: false }).first(), label).toBeVisible();
+  }
+  // name, stock status, price and presentation are visible on each line without extra taps
+  for (const card of await page.getByTestId('pharmacy-result').all()) {
+    await expect(card.locator('h3')).toBeVisible();
+    for (const line of await card.getByTestId('result-line').all()) {
+      await expect(line.getByTestId('stock-status')).toBeVisible();
+      await expect(line.getByTestId('price')).toBeVisible();
+      await expect(line).toContainText(/\d+ ?(mg|ml|g)/i);
+    }
+  }
+  await page.getByRole('checkbox', { name: /^Compare Main Street.*200 mg/ }).check();
+  await page.getByRole('checkbox', { name: /^Compare Oak Avenue.*200 mg/ }).check();
+  await page.getByRole('button', { name: /Compare selected/ }).click();
+  await expect(page.getByTestId('compare-table')).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.getByRole('button', { name: /Pharmacy details for Main Street/ }).click();
+  await expect(page.getByTestId('details')).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.getByTestId('details').getByRole('button', { name: /Get directions/ }).click();
+  await expect(page.getByTestId('directions-link')).toBeVisible();
+  await expect(notice).toBeVisible();
+  await page.goto('/pharmacies');
+  await page.getByLabel(/^Medicine name/).fill('cardiostat');
+  await page.getByRole('button', { name: 'Use demo location' }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText('Prescription only').first()).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByTestId('offline-message')).toContainText('offline');
+  await expect(notice).toBeVisible();
+  await context.setOffline(false);
+});

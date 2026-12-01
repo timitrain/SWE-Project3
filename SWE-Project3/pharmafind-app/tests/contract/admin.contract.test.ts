@@ -54,9 +54,10 @@ describe('GET /api/admin/requests', () => {
     expect(res.status).toBe(200);
     const { requests } = await body<{ requests: Array<{ status: string; pharmacyName: string }> }>(res);
     expect(requests[0]?.status).toBe('pending');
-    expect(requests.length).toBe(4);
+    expect(requests[0]?.pharmacyName).toBe('Harbor Health Pharmacy'); // the registration, before the newer accessibility change
+    expect(requests.length).toBe(7); // four 001 pharmacies, two feature 003 pharmacies, one pending accessibility change
     const pendingOnly = await body<{ requests: unknown[] }>(await listRoute(getRequest('/api/admin/requests?status=pending', { cookie: adminCookie })));
-    expect(pendingOnly.requests).toHaveLength(1);
+    expect(pendingOnly.requests).toHaveLength(2);
     expect((await listRoute(getRequest('/api/admin/requests?status=bogus', { cookie: adminCookie }))).status).toBe(422);
   });
 });

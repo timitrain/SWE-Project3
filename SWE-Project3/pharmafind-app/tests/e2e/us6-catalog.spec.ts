@@ -19,7 +19,7 @@ test('staff search the catalog by keyboard: brand, generic name and catalog ID',
   await search(page, 'allerclear');
   const table = page.getByTestId('catalog-table');
   await expect(table).toContainText('Allerclear');
-  await expect(table).toContainText('Over the counter');
+  await expect(table).toContainText('Available without a prescription');
   await expectNoA11yViolations(page, 'catalog results');
   await page.getByLabel(/Search by brand name/).fill('');
   await search(page, 'metformin');

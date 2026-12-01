@@ -48,6 +48,15 @@ export class MemoryCatalogRepository implements CatalogRepository {
     return p ? clone(p) : null;
   }
 
+  async matchByNamePrefix(term: string): Promise<CatalogProduct[]> {
+    const needle = term.trim().toLowerCase();
+    if (needle === '') return [];
+    return [...this.store.catalog.values()]
+      .filter((p) => p.status === 'active' && (p.brandName.toLowerCase().startsWith(needle) || p.genericName.toLowerCase().startsWith(needle)))
+      .sort((a, b) => a.brandName.localeCompare(b.brandName) || a.catalogId.localeCompare(b.catalogId))
+      .map(clone);
+  }
+
   async getMany(catalogIds: string[]): Promise<Map<string, CatalogProduct>> {
     const out = new Map<string, CatalogProduct>();
     for (const id of catalogIds) {

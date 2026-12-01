@@ -144,7 +144,7 @@ function Editor() {
             <option value="">Choose a product…</option>
             {results.map((p) => (
               <option key={p.catalogId} value={p.catalogId}>
-                {p.catalogId}: {p.brandName} ({p.genericName}), {presentation(p)}, {p.prescriptionOnly ? 'prescription only' : 'over the counter'}
+                {p.catalogId}: {p.brandName} ({p.genericName}), {presentation(p)}, {p.prescriptionLabel}
                 {p.status === 'discontinued' ? ', discontinued' : ''}
               </option>
             ))}
@@ -152,7 +152,7 @@ function Editor() {
         ) : null}
         {selected ? (
           <p className="mb-3" data-testid="selected-product">
-            Selected: <strong>{selected.brandName}</strong> ({selected.genericName}), {presentation(selected)}, {selected.prescriptionOnly ? 'prescription only' : 'over the counter'}.
+            Selected: <strong>{selected.brandName}</strong> ({selected.genericName}), {presentation(selected)}, {selected.prescriptionLabel}.
           </p>
         ) : null}
         <form
@@ -207,7 +207,7 @@ function Editor() {
                     {l.discontinuedNotice ? <div className="font-normal">Discontinued: {l.discontinuedNotice}</div> : null}
                   </th>
                   <td>{presentation(l.product)}</td>
-                  <td>{l.product.prescriptionOnly ? 'Prescription only' : 'Over the counter'}</td>
+                  <td>{l.product.prescriptionLabel}</td>
                   <td>{l.stock === 0 ? '0 (out of stock)' : l.stock}</td>
                   <td>${l.price}</td>
                   <td>

@@ -87,3 +87,26 @@ Run these with the keyboard only, then with a screen reader (NVDA or VoiceOver),
 | Connect an automatic feed | | | | |
 | Dashboard and preview | | | | |
 | Catalog search | | | | |
+
+## G. Consumer screens (feature 003)
+
+Run these on `/pharmacies` (no login) with the keyboard only, then with a screen reader (NVDA or VoiceOver), at 200% zoom and at 320 CSS px. In demo mode use "Use demo location".
+
+- [ ] **Search form:** the medicine and address fields are labelled; the location button announces what happens; the browser's location permission prompt can be answered by keyboard and a refusal is explained in words.
+- [ ] **Focus on each view's heading:** after Search, Compare, Pharmacy details and the browser's Back button, focus lands on the new view's heading and it is read aloud.
+- [ ] **Results:** every line is read with pharmacy name, presentation, stock status, price, last-updated text and verified badge without extra steps; "Likely out of date", "Prescription only" and the wheelchair notes are read as words.
+- [ ] **Compare checkboxes:** each is labelled with the pharmacy and presentation; a refused selection is announced and focus moves to the message.
+- [ ] **Comparison table:** the screen reader reads the caption, the column headers (pharmacy, address, presentation) and each row header, so a value is read by row and column.
+- [ ] **Directions:** the travel mode group is read with its legend; the result link says it opens in a new tab; failure messages include the pharmacy address.
+- [ ] **Offline message:** going offline moves focus to the message, which is read aloud; no earlier result remains.
+- [ ] **Zoom and reflow:** at 200% zoom and 320 CSS px nothing is cut off; the comparison table scrolls inside its own container.
+- [ ] **Target size:** every control is at least 24x24 CSS px.
+- [ ] **Nothing by colour alone:** every status (stale, accessible, prescription, errors) is also text.
+
+| Journey (feature 003) | Screen reader | Keyboard | Zoom/reflow | Notes |
+|---|---|---|---|---|
+| Search and results | | | | |
+| Wheelchair filter | | | | |
+| Compare and details | | | | |
+| Directions | | | | |
+| Offline and degraded messages | | | | |

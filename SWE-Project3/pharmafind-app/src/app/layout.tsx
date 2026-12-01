@@ -7,7 +7,7 @@ import { SessionNav } from '@/presentation/components/SessionNav';
 
 export const metadata: Metadata = {
   title: { default: 'Pharmafind', template: '%s | Pharmafind' },
-  description: 'Find verified pharmacies. Demo app: pharmacy accounts, registration and verification.',
+  description: 'Find medicine in stock at verified pharmacies near you. Demo app: search, compare, pharmacy accounts and stock management.',
   applicationName: 'Pharmafind',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icons/icon-192.png', apple: '/icons/icon-192.png' },

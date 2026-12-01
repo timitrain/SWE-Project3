@@ -52,4 +52,29 @@ describe('architecture: route guards', () => {
     expect(all.some((r) => /imports\/\[importId\]\/file/.test(r.rel))).toBe(false);
     expect(all.some((r) => /imports\/route\.ts$/.test(r.rel) && /after\(/.test(fs.readFileSync(r.file, 'utf8')))).toBe(false);
   });
+
+  it('feature 003 public routes need no login: they never call a guard or read cookies', () => {
+    for (const r of all.filter((x) => x.rel.startsWith('public/'))) {
+      const text = fs.readFileSync(r.file, 'utf8');
+      expect(text, r.rel).not.toMatch(/guards\./);
+      expect(text, r.rel).not.toMatch(/cookies\(|\.cookies|get\(['"]cookie['"]\)/i);
+    }
+  });
+
+  it('the four public routes exist, each applies limitPublic and imports only the composition root (FR-032)', () => {
+    const publicRoutes = all.filter((x) => x.rel.startsWith('public/')).map((x) => x.rel).sort();
+    expect(publicRoutes).toEqual(['public/compare/route.ts', 'public/directions/route.ts', 'public/pharmacies/[pharmacyId]/route.ts', 'public/search/route.ts']);
+    for (const r of all.filter((x) => x.rel.startsWith('public/'))) {
+      const text = fs.readFileSync(r.file, 'utf8');
+      expect(text, r.rel).toMatch(/limitPublic\(req, c, '(search|other|directions)'\)/);
+      expect(text, r.rel).not.toMatch(/from '@\/(data|logic)\//);
+      expect(text, r.rel).toMatch(/export const POST/);
+      expect(text, r.rel).not.toMatch(/export const (GET|PUT|PATCH|DELETE)/);
+    }
+  });
+
+  it('the interim list route is gone and no route offers buying, ordering or reserving (FR-032)', () => {
+    expect(all.some((r) => r.rel === 'public/pharmacies/route.ts')).toBe(false);
+    expect(all.some((r) => /(purchase|order|reserve|checkout|cart|payment)/i.test(r.rel))).toBe(false);
+  });
 });

@@ -5,12 +5,13 @@ import { api, ApiError } from '../api-client';
 import { Notice } from '../components/StatusText';
 
 type Mode = 'none' | 'unavailable' | 'slow';
-const ADAPTERS: Array<{ id: 'email' | 'license-check' | 'geocoding' | 'drug-reference' | 'pos-feed'; label: string }> = [
+const ADAPTERS: Array<{ id: 'email' | 'license-check' | 'geocoding' | 'drug-reference' | 'pos-feed' | 'directions'; label: string }> = [
   { id: 'email', label: 'Email service' },
   { id: 'license-check', label: 'Licensing registry' },
   { id: 'geocoding', label: 'Address (geocoding) service' },
   { id: 'drug-reference', label: 'Drug reference service' },
   { id: 'pos-feed', label: 'Point-of-sale feeds' },
+  { id: 'directions', label: 'Directions (maps) service' },
 ];
 
 const JOBS = [
@@ -27,6 +28,7 @@ export function DemoControls() {
   const [faults, setFaults] = useState<Record<string, Mode>>({});
   const [status, setStatus] = useState<string>('');
   const [reference, setReference] = useState<number>(1);
+  const [addresses, setAddresses] = useState<Array<{ label: string; address: { line1: string; city: string; state: string; postalCode: string } }>>([]);
 
   const fetchState = useCallback(async () => {
     const c = await api<{ now: string }>('/api/demo/clock');
@@ -44,6 +46,9 @@ export function DemoControls() {
         setFaults(s.faults);
         setReference(s.version);
         setEnabled(true);
+        api<{ addresses: typeof addresses }>('/api/demo/search-help')
+          .then((h) => !cancelled && setAddresses(h.addresses))
+          .catch(() => undefined);
       })
       .catch((e) => {
         if (cancelled) return;
@@ -131,6 +136,19 @@ export function DemoControls() {
             </select>
           </div>
         ))}
+      </section>
+      <section aria-labelledby="addresses-h" className="pf-card mb-4">
+        <h2 id="addresses-h" className="mb-2 text-lg font-bold">
+          Addresses the demo search knows
+        </h2>
+        <p className="mb-2">Type one of these on the <a href="/pharmacies">Find medicine</a> page, or use the demo location button there.</p>
+        <ul className="m-0 list-disc pl-5" data-testid="demo-addresses">
+          {addresses.map((a) => (
+            <li key={a.address.line1}>
+              {a.address.line1}, {a.address.city}, {a.address.state} {a.address.postalCode}: {a.label}
+            </li>
+          ))}
+        </ul>
       </section>
       <section aria-labelledby="jobs-h" className="pf-card mb-4">
         <h2 id="jobs-h" className="mb-2 text-lg font-bold">

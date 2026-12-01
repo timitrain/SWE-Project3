@@ -111,7 +111,7 @@ describe('preview as consumers see it (FR-021)', () => {
     const p = await c.dashboard.preview(await scopeOfStaff(c, 'verifiedStaff'));
     expect(p).toMatchObject({ visibleToConsumers: true, verified: true, notVisibleReason: null, stale: false });
     const out = p.listings.find((l) => l.catalogId === 'PF-000104')!;
-    expect(out).toMatchObject({ stockStatus: 'Out of stock', price: '3.50', dosageForm: 'tablet', strength: '500 mg', packSize: '16 tablets', prescriptionLabel: 'Over the counter' });
+    expect(out).toMatchObject({ stockStatus: 'Out of stock', price: '3.50', dosageForm: 'tablet', strength: '500 mg', packSize: '16 tablets', prescriptionLabel: 'Available without a prescription' });
     const rx = p.listings.find((l) => l.catalogId === 'PF-000201')!;
     expect(rx).toMatchObject({ stockStatus: 'In stock', price: '14.00', prescriptionOnly: true, prescriptionLabel: 'Prescription only' });
     expect(Object.keys(p.listings[0] ?? {})).not.toContain('updatedAt'); // one pharmacy-level time, no per-listing time

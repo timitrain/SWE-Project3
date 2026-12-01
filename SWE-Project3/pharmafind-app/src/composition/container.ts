@@ -1,3 +1,4 @@
+import { MockDirectionsAdapter } from '@/data/adapters/directions/mock';
 import { MockDrugReferenceAdapter } from '@/data/adapters/drug-reference/mock';
 import { MockEmailAdapter } from '@/data/adapters/email/mock';
 import { MockPosFeedAdapter } from '@/data/adapters/pos-feed/mock';
@@ -26,6 +27,10 @@ import { ImportCommit } from '@/logic/feed-import/import-commit';
 import { ListingService } from '@/logic/listings/listing-service';
 import { DashboardService } from '@/logic/freshness/dashboard-service';
 import { checkStaleData } from '@/logic/scheduler/jobs/check-stale-data';
+import { CompareService } from '@/logic/search/compare-service';
+import { DirectionsService } from '@/logic/search/directions-service';
+import { DetailsService } from '@/logic/search/details-service';
+import { SearchService } from '@/logic/search/search-service';
 import { StaleAlertService } from '@/logic/freshness/stale-alert-service';
 import { ProfileService } from '@/logic/pharmacy/profile-service';
 import { OwnPharmacyService } from '@/logic/pharmacy/own-pharmacy-service';
@@ -59,6 +64,7 @@ export interface Container {
   license: MockLicenseCheckAdapter;
   geocoder: MockGeocodingAdapter;
   drugReference: MockDrugReferenceAdapter;
+  directions: MockDirectionsAdapter;
   posFeed: MockPosFeedAdapter;
   hasher: PasswordHasher;
   tokens: SessionTokens;
@@ -79,6 +85,10 @@ export interface Container {
   listings: ListingService;
   feedImport: FeedImportService;
   dashboard: DashboardService;
+  search: SearchService;
+  compare: CompareService;
+  details: DetailsService;
+  directionsService: DirectionsService;
   feedSettings: FeedSettingsService;
   feedPuller: FeedPuller;
   catalogService: CatalogService;
@@ -108,6 +118,7 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
   const license = new MockLicenseCheckAdapter(faults);
   const geocoder = new MockGeocodingAdapter(faults);
   const drugReference = new MockDrugReferenceAdapter(faults);
+  const directions = new MockDirectionsAdapter(faults, config.transitMaxMiles);
   const posFeed = new MockPosFeedAdapter(faults);
   const hasher = createPasswordHasher(opts.hasherCost);
   const tokens = createSessionTokens(config.sessionSecret, config.sessionHours);
@@ -140,6 +151,10 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
   const feedCredential = new FeedCredential(config.feedSecret);
   const feedSettings = new FeedSettingsService({ data: db.dataAccess, feed: posFeed, credential: feedCredential, clock, config, logger });
   const feedPuller = new FeedPuller({ unscoped: db.unscoped, data: db.dataAccess, feed: posFeed, imports: feedImport, commit: importCommit, credential: feedCredential, clock, ids, config, logger });
+  const search = new SearchService({ catalog: db.catalog, visibility, geocoder, clock, config, logger });
+  const compare = new CompareService({ catalog: db.catalog, visibility, clock, config });
+  const details = new DetailsService({ catalog: db.catalog, visibility, geocoder, clock, config, logger });
+  const directionsService = new DirectionsService({ directions, visibility, config, logger });
   const listings = new ListingService({ data: db.dataAccess, catalog: db.catalog, clock, ids, afterCountingUpdate });
 
   const scheduler = new JobRunner(db.jobs, clock, ids, logger, [
@@ -202,6 +217,7 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
     license,
     geocoder,
     drugReference,
+    directions,
     posFeed,
     hasher,
     tokens,
@@ -223,6 +239,10 @@ export async function buildContainer(opts: BuildOptions = {}): Promise<Container
     listings,
     feedImport,
     dashboard,
+    search,
+    compare,
+    details,
+    directionsService,
     feedSettings,
     feedPuller,
     async reset() {
