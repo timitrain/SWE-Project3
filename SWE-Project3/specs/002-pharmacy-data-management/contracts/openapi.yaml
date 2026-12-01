@@ -83,10 +83,9 @@ paths:
               properties:
                 file: { type: string, format: binary, description: 'CSV, at most 4 MB (contracts/csv-format.md)' }
       responses:
-        '201': { description: Processed now (at most 1000 rows) or rejected entirely; summary included. Whole-file rejection is 201 with outcome rejected_entirely and nothing saved, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
-        '202': { description: Received; processing in the background; poll the import, content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
+        '201': { description: 'Checked and saved within this request (every file up to 10,000 rows), or rejected entirely; summary included. Whole-file rejection is 201 with outcome rejected_entirely and nothing saved. There is no background processing (FR-008a)', content: { application/json: { schema: { $ref: '#/components/schemas/ImportSummary' } } } }
         '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { description: Another upload is still processing (`import_in_progress`), $ref: '#/components/responses/Error' }
+        '500': { description: 'A system problem stopped the import; nothing was changed and the file can be uploaded again (FR-008c). The import is recorded as failed', $ref: '#/components/responses/Error' }
         '413': { description: 'Body larger than about 4.5 MB: stopped by the hosting platform before it reaches the app (response is not JSON). The upload screen checks the size first and shows the 4 MB whole-file rejection message' }
   /pharmacy/imports/template:
     get:
@@ -95,7 +94,7 @@ paths:
         '200': { description: text/csv, content: { text/csv: { schema: { type: string } } } }
   /pharmacy/imports/{importId}:
     get:
-      summary: 'One kept import (the latest CSV or feed import, or one still processing) with its summary and rejected rows; older imports are not kept (FR-009)'
+      summary: 'One kept import (the latest CSV or feed import) with its summary and rejected rows; older imports are not kept (FR-009)'
       parameters:
         - { name: importId, in: path, required: true, schema: { type: string } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 }, description: Rejected rows, 50 per page }
@@ -136,7 +135,7 @@ paths:
         - name: job
           in: path
           required: true
-          schema: { type: string, enum: [purge-unconfirmed-accounts, retry-geocoding, retry-emails, refresh-catalog, pull-feeds, process-imports, check-stale-data] }
+          schema: { type: string, enum: [purge-unconfirmed-accounts, retry-geocoding, retry-emails, refresh-catalog, pull-feeds, check-stale-data] }
       security: [{ cron: [] }]
       responses:
         '200': { description: Job result }
@@ -222,7 +221,7 @@ components:
       properties:
         id: { type: string }
         source: { type: string, enum: [csv, feed] }
-        status: { type: string, enum: [processing, finished, failed] }
+        status: { type: string, enum: [finished, failed] }
         outcome: { type: [string, 'null'], enum: [rejected_entirely, accepted_with_rejections, accepted_fully, null] }
         fileName: { type: [string, 'null'] }
         startedAt: { type: string, format: date-time }
@@ -258,7 +257,6 @@ components:
         freshness: { $ref: '#/components/schemas/Freshness' }
         verificationStatus: { type: string, enum: [pending, verified, rejected] }
         feed: { $ref: '#/components/schemas/FeedState' }
-        processingImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }] }
         latestCsvImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent finished CSV upload; replaced by the next one (no history, FR-009)' }
         latestFeedImport: { oneOf: [{ $ref: '#/components/schemas/ImportSummary' }, { type: 'null' }], description: 'Most recent finished feed pull; replaced by the next one' }
         pharmacyId: { type: string, description: 'Shown so staff can put it in the optional pharmacy_id CSV column' }

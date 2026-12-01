@@ -66,18 +66,17 @@ interface FeedImportService {
     source: 'csv' | 'feed';
     content: Uint8Array | string;
     fileName: string | null;
-    mode: 'auto' | 'inline';        // 'auto' lets files over the row threshold run in the background
   }): Promise<ImportOutcome>;
 }
 type ImportOutcome =
   | { kind: 'finished'; import: Import }            // summary available now
-  | { kind: 'processing'; import: Import }          // large file accepted; work continues
-  | { kind: 'busy' }                                // another CSV upload is still processing (409); never returned for a feed pull
+  | { kind: 'failed'; import: Import }              // a system problem stopped it; nothing was changed
   | { kind: 'rejected'; import: Import };           // whole file rejected; nothing saved
 ```
 
-Order of checks: size and type → decode → header → row count → `pharmacy_id` → (inline, or later in the
-background) row checks → one atomic commit of listings, sync record and import result.
+Order of checks, all within one request: size and type → decode → header → row count → `pharmacy_id` →
+row checks → one atomic commit of listings, sync record and import result. There is no background processing,
+no "processing" state and no upload lock (FR-008a, FR-008b).
 
 ## Repository ports (data/db)
 
@@ -91,14 +90,13 @@ interface PharmacyDataAccess {
   upsertListing(scope, input: { catalogId; stock; priceCents; sync: SyncRecordInput | null }):
     Promise<{ listing: Listing; changed: boolean }>;      // atomic with its sync record
   // imports
-  startImport(scope, import: NewImport): Promise<{ kind: 'ok'; import } | { kind: 'busy' }>;  // compare-and-set: one processing CSV import per pharmacy (feed pulls skip it); first marks a processing import older than importStuckMinutes as failed
-  commitImport(scope, importId, result: {            // ATOMIC: listings + sync record + import result (+ cancels pending alert)
-    rows: { catalogId; stock; priceCents }[]; patch: ImportResultPatch; sync: SyncRecordInput }): Promise<Import>;
-  failImport(scope, importId, reason): Promise<Import>;        // listings unchanged; deletes the temporary file
-  latestImports(scope): Promise<{ csv: Import | null; feed: Import | null; processing: Import | null }>;  // marks a processing import older than importStuckMinutes as failed
-  getImport(scope, importId): Promise<Import | null>;         // same lazy failed-marking; only kept imports are found
-  // No import history (FR-009): commitImport and failImport also delete the previous finished import of the
-  // same source and the temporary file, in the same atomic call. There is no import list and no file download.
+  commitImport(scope, result: {                     // ATOMIC: creates the finished import + listings + sync record (+ cancels pending alert)
+    import: NewImport; rows: { catalogId; stock; priceCents }[]; patch: ImportResultPatch; sync: SyncRecordInput }): Promise<Import>;
+  recordFailedImport(scope, info: NewImport & { reason }): Promise<Import>;   // listings unchanged
+  latestImports(scope): Promise<{ csv: Import | null; feed: Import | null }>;
+  getImport(scope, importId): Promise<Import | null>;         // only kept imports are found
+  // No import history (FR-009): commitImport and recordFailedImport also delete the previous import of the
+  // same source in the same atomic call. There is no import list, no file storage and no file download.
   // sync records
   latestCountingSync(scope): Promise<SyncRecord | null>;
   recordSync(scope, input: SyncRecordInput): Promise<SyncRecord>;
@@ -128,7 +126,6 @@ Unscoped additions (admin and system actors, audited per call; `scopeFor` is `sy
 interface UnscopedHandle {   // additions to 001
   scopeFor(pharmacyId: string): Promise<PharmacyScope | null>;          // system:* actors only; refused for admin:*
   listEnabledFeedsDue(now: Date): Promise<FeedSettings[]>;
-  listProcessingImportsOlderThan(cutoff: Date): Promise<Import[]>;      // for the failed-import sweep
   listVerifiedPharmaciesWithFreshness(): Promise<{ pharmacy: Pharmacy; lastCountingSyncAt: Date | null; firstVerifiedAt: Date | null }[]>;
   getOwnerAccount(pharmacyId: string): Promise<Account | null>;
 }
@@ -146,7 +143,6 @@ interface StaleAlertRepository {
 |---|---|---|
 | `refresh-catalog` | daily 03:00 UTC; retry 60 min after a failure | Fetch, validate, apply atomically |
 | `pull-feeds` | every 15 min | Pull each due enabled feed through the system scope into Feed Import |
-| `process-imports` | every 5 min | Start unstarted `processing` imports, fail ones stuck over 10 minutes (deleting their temporary file) |
 | `check-stale-data` | every 15 min | Create at most one alert per stale period and queue the email |
 | `retry-emails` (001) | every 5 min | Also retries `stale_alert`, subject to its send guard |
 

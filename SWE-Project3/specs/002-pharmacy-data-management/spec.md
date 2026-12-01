@@ -13,13 +13,14 @@
 ### Session 2026-11-29
 
 - Q: If a feed pull or CSV upload succeeds but every row matches what is already saved, should it count as a successful update that resets the 24-hour freshness clock? → A: Yes for feed pulls and CSV uploads: if the file is accepted and at least one valid row is checked, the freshness time resets even if nothing changed. A no-change manual save still does not count.
-- Q: When a manager uploads a large CSV, should they wait on the screen or should it be processed in the background? → A: Small files show the summary immediately. Larger files show "processing", can be left safely, and the summary appears on the dashboard when done.
+- Q: When a manager uploads a large CSV, should they wait on the screen or should it be processed in the background? → A: Small files show the summary immediately. Larger files show "processing", can be left safely, and the summary appears on the dashboard when done. (Superseded on 2026-11-30: every file is checked and saved during the upload itself; see the 2026-11-30 session.)
 - Q: If a pharmacy has an automatic feed enabled and a manager also changes a product by hand, should the next feed pull overwrite that manual change? → A: Yes, the feed always overwrites. While an enabled feed exists, the editor warns that manual changes to products in the feed will be replaced at the next pull.
 - Q: If a manager uploads the wrong CSV and it is accepted, should Pharmafind offer a way to undo that import? → A: No undo. The manager fixes a mistake by uploading a corrected file; the dashboard shows import summaries and the kept file copies let staff see what was uploaded. (Superseded on 2026-11-30: no import history or file copies are kept; see the next session.)
 
 ### Session 2026-11-30
 
 - Q: Should Pharmafind keep a history of past imports and copies of imported files for staff to view or download? → A: No. Only the summary of the most recent finished CSV upload and the most recent finished feed pull are kept, each replaced by the next import from the same source. Files are held only while being processed and then deleted; there is no past-imports list and no file download.
+- Q: Should large CSV files still be processed in the background with a "processing" state? → A: No. Every file within the size and row limits is checked and saved during the upload itself, and the summary is shown on the upload screen when it finishes. There is no background processing, no "processing" state and no one-upload-at-a-time lock; two uploads at the same time are each applied whole, and for a product in both the later one stands.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -64,9 +65,9 @@ A manager who already uses an inventory system exports a CSV file in Pharmafind'
 7. **Given** an import that accepted at least one valid row, **When** the import finishes, **Then** its summary is shown (on the upload screen or the dashboard) until the next upload replaces it, no copy of the file is kept, and the last successful update time moves to now.
 8. **Given** a conforming file whose valid rows all match what is already saved, **When** staff upload it, **Then** nothing in the listings changes, the summary shows the rows as accepted, and the last successful update time still moves to now.
 9. **Given** a small file, **When** staff upload it, **Then** the summary is shown on the upload screen as soon as it is processed.
-10. **Given** a larger file that takes longer to process, **When** staff upload it, **Then** the screen confirms the file was received and shows it as "processing", staff can leave the page safely, and the summary appears on the dashboard when processing finishes.
-11. **Given** a file that is still processing, **When** staff open the dashboard, **Then** they see it as "processing" and the last successful update time is not changed until it finishes.
-12. **Given** a file that is still processing, **When** staff try to upload another CSV, **Then** the second upload is refused with a message to wait for the first to finish.
+10. **Given** a larger conforming file within the size and row limits, **When** staff upload it, **Then** the screen says in text that the file is being checked, and the summary appears on the upload screen when it finishes; there is no background "processing" state.
+11. **Given** a system problem while a file is being checked or saved (not bad rows), **When** it happens, **Then** no listing is changed, the manager is told that nothing was changed and that the file can be uploaded again, and the last successful update time is unchanged.
+12. **Given** two CSV uploads for the same pharmacy at nearly the same time, **When** both finish, **Then** each is applied whole (never half), and for a product in both files the one saved later stands.
 
 ---
 
@@ -186,10 +187,10 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - **FR-005**: A file that is not in the standard format (unreadable, unsupported type, missing or wrong columns, empty, or over the size or row limit) MUST be rejected entirely, with nothing saved and a message explaining why.
 - **FR-006**: In a conforming file, each row MUST be checked for: a catalog ID that exists and is not discontinued, a stock that is a whole number of zero or more, a price greater than zero with no more decimal places than allowed, all required fields present, and the catalog ID not repeated in the same file.
 - **FR-007**: Valid rows MUST be saved and invalid rows MUST be rejected without being altered or corrected. A file with no valid rows MUST save nothing.
-- **FR-008**: After each import the system MUST show the manager a summary: rows accepted, rows rejected, and the reason for each rejected row. For a small file the summary MUST appear on the upload screen as soon as processing finishes.
-- **FR-008a**: For a larger file, the system MUST confirm receipt, show the import as "processing", let the manager leave the page without affecting it, and show the summary on the dashboard when processing finishes. Whether a file is small or larger is decided by how long it takes to process (the threshold is for planning).
-- **FR-008b**: Only one CSV upload per pharmacy MAY be processing at a time; a second upload while one is processing MUST be refused with a clear message. The last successful update time MUST move only when processing finishes.
-- **FR-008c**: If processing of a file fails part-way (a system problem, not bad rows), the system MUST NOT leave listings half-updated without saying so: the import MUST be shown as "failed", the manager MUST be told, and the manager MUST be able to upload the file again.
+- **FR-008**: After each import the system MUST show the manager a summary: rows accepted, rows rejected, and the reason for each rejected row. For a CSV upload the summary MUST appear on the upload screen as soon as the upload finishes.
+- **FR-008a**: Every conforming file within the size and row limits MUST be checked and saved during the upload itself; there MUST NOT be background processing or a "processing" state. While an upload is being checked, the screen MUST say so in text.
+- **FR-008b**: Each import MUST be applied whole or not at all, and the last successful update time MUST move only when an import is saved. Two uploads at the same time MUST each be applied whole; for a product in both, the one saved later stands.
+- **FR-008c**: If a system problem (not bad rows) stops an import, the system MUST NOT change any listing: the import MUST be shown as "failed", the manager MUST be told that nothing was changed, and the manager MUST be able to upload the file again.
 - **FR-009**: The system MUST NOT keep an import history or copies of imported files. For each pharmacy it MUST keep only the summary of the most recent finished CSV upload and of the most recent finished feed pull (plus any upload still being processed), each replaced when the next import from the same source finishes. An uploaded file MUST be held only while it is being processed and then deleted. The system does not offer undoing an import; a mistake is corrected by uploading a corrected file.
 - **FR-010**: Products the pharmacy lists that are absent from the file MUST NOT be changed or removed.
 - **FR-011**: A file that identifies a pharmacy other than the logged-in staff member's pharmacy MUST be rejected entirely.
@@ -210,7 +211,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 - **FR-019**: The "last successful update" MUST be the most recent of: a manual save that changed data, a CSV upload that accepted at least one valid row, or a feed pull that accepted at least one valid row. An accepted file or pull counts even when its values match what is already saved. Rejected files, imports with no valid rows, failed pulls, and manual saves that change nothing MUST NOT count.
 - **FR-019a**: Freshness MUST be tracked for the pharmacy as a whole, not per product. The pharmacy's last successful update time (FR-019) MUST be the only "last updated" time shown for any of its listings, to staff and to consumers, and when it is more than 24 hours old every listing of that pharmacy MUST be treated as out of date. There MUST NOT be a separate per-listing stale status.
 - **FR-020**: For an enabled feed the dashboard MUST show whether the latest feed attempt succeeded or failed.
-- **FR-020a**: The dashboard MUST show the summary of the most recent CSV upload and of the most recent feed pull (FR-009): rows accepted, rows rejected, and the reason for each rejected row, so problems in an automatic feed are visible to staff. An import still being processed MUST be shown as "processing", and a failed one as "failed".
+- **FR-020a**: The dashboard MUST show the summary of the most recent CSV upload and of the most recent feed pull (FR-009): rows accepted, rows rejected, and the reason for each rejected row, so problems in an automatic feed are visible to staff. A failed import MUST be shown as "failed".
 - **FR-021**: Staff MUST be able to preview their pharmacy's listings as consumers see them (stock status, price, presentation, the pharmacy's last successful update time (the same for every listing), verified status), and for a pharmacy that is not verified the preview MUST state that consumers cannot see it yet.
 
 **Stale-data alerts**
@@ -238,14 +239,14 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 
 **Accessibility of the pharmacy portal (constitution Principle VII)**
 
-- **FR-036**: Every screen in this feature (listing editor, CSV upload and summary, feed setup, dashboard, preview, catalog search) MUST meet WCAG 2.2 Level AA, including full keyboard use with visible focus and use with a screen reader. Fresh, stale, processing, failed, accepted and rejected states MUST each be conveyed by text as well as by colour or icon, and error messages MUST name the field or row at fault in text.
+- **FR-036**: Every screen in this feature (listing editor, CSV upload and summary, feed setup, dashboard, preview, catalog search) MUST meet WCAG 2.2 Level AA, including full keyboard use with visible focus and use with a screen reader. Fresh, stale, failed, accepted and rejected states MUST each be conveyed by text as well as by colour or icon, and error messages MUST name the field or row at fault in text.
 
 ### Key Entities *(include if feature involves data)*
 
 - **Listing**: A pharmacy's offer of one catalog product. Pharmacy, catalog product, stock (whole number, zero or more), price, time of last change (kept as a record only; not used for freshness).
 - **Catalog Product**: One exact presentation in the Pharmafind catalog, loaded from the drug reference. Catalog ID, brand name, generic name, dosage form, strength, pack size, prescription-only status, general information, status (active or discontinued), last refreshed time. Read-only to staff.
 - **Catalog Refresh**: One run of the nightly catalog update. Time, outcome (succeeded or failed), products added, updated and discontinued.
-- **Import**: One CSV upload or one feed pull. Pharmacy, source, time, status (processing, finished, failed), outcome once finished (rejected entirely, accepted with some rows rejected, accepted fully), rows accepted, rows rejected with reasons. Only the latest finished import per source (one CSV upload, one feed pull) is kept for each pharmacy; no file copy is kept.
+- **Import**: One CSV upload or one feed pull. Pharmacy, source, time, status (finished or failed), outcome (rejected entirely, accepted with some rows rejected, accepted fully), rows accepted, rows rejected with reasons. Only the latest finished import per source (one CSV upload, one feed pull) is kept for each pharmacy; no file copy is kept.
 - **Sync Record**: The record of an update used by the dashboard and alerts. Pharmacy, source (manual, CSV, feed), time, whether it counts as a successful update (an accepted file or pull counts even if no values changed). The most recent record that counts gives the pharmacy's last successful update time, which is the freshness time for all its listings.
 - **Feed Settings**: A pharmacy's automatic feed configuration. Feed address, pull interval, enabled or disabled, result of the latest connection test, result of the latest pull.
 - **Stale Alert**: An email about out-of-date data. Pharmacy, stale period it belongs to, status (pending, sent), number of attempts.
@@ -255,7 +256,7 @@ Pharmafind keeps its own product catalog, loaded from the external drug referenc
 ### Measurable Outcomes
 
 - **SC-001**: A manager can add or change one product's stock and price in under 1 minute.
-- **SC-002**: A manager can upload a conforming file of 1,000 rows and see the result summary within 1 minute. A file at the row limit (for example 10,000 rows) is confirmed as received within 10 seconds and its summary is available on the dashboard within 5 minutes.
+- **SC-002**: A manager can upload a conforming file of 1,000 rows and see the result summary within 1 minute. A file at the row limit (for example 10,000 rows) shows its summary on the upload screen within 1 minute.
 - **SC-003**: In 100% of tested non-conforming files, nothing is saved; in 100% of tested conforming files, exactly the valid rows are saved and the accepted and rejected counts in the summary match.
 - **SC-004**: A manager can connect and test an automatic feed in under 5 minutes, and sees a clear result (enabled or error) every time.
 - **SC-005**: 100% of tested prices are saved and displayed exactly as entered, including values such as 0.10 and 19.99, with no rounding.

@@ -57,21 +57,20 @@ One CSV upload or one feed pull.
 | id | string | |
 | pharmacyId | string | From the scope |
 | source | `csv` \| `feed` | |
-| startedAt, finishedAt | instant, instant \| null | `finishedAt` null while processing |
-| status | `processing` \| `finished` \| `failed` | `failed` = system problem; nothing was changed (R-05) |
-| outcome | `rejected_entirely` \| `accepted_with_rejections` \| `accepted_fully` \| null | Null until finished. `rejected_entirely` covers a non-conforming file, a file with no valid rows and a failed feed pull |
+| startedAt, finishedAt | instant, instant | Both set in the same request; no import is left unfinished (FR-008a) |
+| status | `finished` \| `failed` | `failed` = a system problem stopped the import; nothing was changed (R-05) |
+| outcome | `rejected_entirely` \| `accepted_with_rejections` \| `accepted_fully` \| null | Null when `failed`. `rejected_entirely` covers a non-conforming file, a file with no valid rows and a failed feed pull |
 | fileName | string \| null | Sanitized display name (CSV); null for a feed pull |
 | sizeBytes, totalRows | integer | |
 | rowsAccepted, rowsRejected | integer | Accepted rows that matched existing values count as accepted |
 | rejections | list of `{ row, field, reason, code }` | One per rejected row; whole-file rejections carry a single entry with `row` 0 and the file-level reason. Codes below |
-| storagePath | string \| null | Temporary location of an uploaded CSV in File Storage while it is processed in the background; the file is deleted as soon as the import finishes or fails (FR-009); null otherwise and always null for feed pulls |
 | countsAsUpdate | boolean | True when at least one valid row was accepted (FR-019) |
 | createdAt | instant | |
 
 Rejection codes: `file_unreadable`, `file_type`, `file_too_large`, `file_empty`, `header_invalid`,
 `too_many_rows`, `pharmacy_mismatch`, `column_count`, `missing_field`, `bad_price`, `bad_stock`,
 `bad_catalog_id`, `unknown_product`, `discontinued_product`, `duplicate_in_file`, `feed_unavailable`,
-`feed_refused`. No import history is kept (FR-009): per pharmacy, only the latest finished CSV import and the latest finished feed import are kept, plus a CSV import still processing. When an import finishes or fails, the previous finished import of the same source and its rejections are deleted (R-01).
+`feed_refused`. No import history is kept (FR-009): per pharmacy, only the latest finished CSV import and the latest finished feed import are kept. When a new import of the same source is saved or fails, the previous one and its rejections are deleted in the same atomic call (R-01). Files are never stored: a CSV is read from the request body and discarded when the request ends.
 
 ### SyncRecord (L3, pharmacy-owned)
 
@@ -128,9 +127,9 @@ settings; if the test fails the feed is left disabled (nothing half-applied).
 
 ## State transitions
 
-Import: `processing` → `finished` (with an outcome) or `failed`. A file rejected whole is recorded directly
-as `finished` / `rejected_entirely`. An import `processing` for more than 10 minutes becomes `failed` (by the job, or at once when it is read or a new upload starts).
-At most one CSV import per pharmacy is `processing` at a time (feed pulls are not limited by this rule).
+Import: created already `finished` (with an outcome) or `failed` at the end of its request; there is no
+`processing` state (FR-008a). A file rejected whole is recorded as `finished` / `rejected_entirely`.
+There is no upload lock: concurrent imports are each committed atomically, and the later commit stands for a product in both (FR-008b).
 
 CatalogProduct: `active` ⇄ `discontinued` (only by the refresh).
 
@@ -161,10 +160,10 @@ StaleAlert: `pending` → `sent`, or `pending` → `cancelled`. A pending alert 
 | `NotificationStatus` | Add `cancelled` |
 | `Notification` | Add `relatedAlertId: string \| null` (set for `stale_alert`) |
 | `NotificationService` | Add `queueStaleAlert`, and a **send guard** hook per notification type consulted before each send or retry; `stale_alert` guard: alert still `pending`, pharmacy still verified, data still stale |
-| `JobType` | Add `refresh_catalog`, `pull_feeds`, `process_imports`, `check_stale_data` |
+| `JobType` | Add `refresh_catalog`, `pull_feeds`, `check_stale_data` |
 | `AdapterName` / `FaultInjector` | Add `drug-reference` and `pos-feed` |
 | `UnscopedHandle` | Add `scopeFor(pharmacyId)` (system actors only, audited) and read methods for the stale check and the feed puller |
-| `AppConfig` | Add `feedSecret`, `maxCsvBytes` (4 MB), `maxCsvRows` (10,000), `importInlineRowLimit` (1,000), `importStuckMinutes` (10), `feedMinIntervalMinutes` (15), `feedMaxIntervalMinutes` (1,440), `catalogRetryMinutes` (60), `staleHours` (24) |
+| `AppConfig` | Add `feedSecret`, `maxCsvBytes` (4 MB), `maxCsvRows` (10,000), `feedMinIntervalMinutes` (15), `feedMaxIntervalMinutes` (1,440), `catalogRetryMinutes` (60), `staleHours` (24) |
 | Logger redaction | Add the feed credential field names |
 
 ## Seed data (demo)

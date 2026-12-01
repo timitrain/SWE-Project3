@@ -48,8 +48,8 @@ scope created outside `guards.ts` and the system-scope call, or a float function
    rejected counts and one reason per rejected row (row number and column named). Upload a wrong-header file,
    an empty file, a `.txt`, a file over 4 MB (up to about 4.5 MB the server rejects it; above that the upload screen's size check shows the same message without uploading), and a file whose `pharmacy_id` is another pharmacy's: each
    rejected entirely, nothing changed, last update unchanged. Upload a file whose values all match:
-   accepted, nothing changes, last update moves. Upload a file of more than 1,000 rows: "processing" shown,
-   leave the page, the summary appears on the dashboard; a second upload meanwhile is refused.
+   accepted, nothing changes, last update moves. Upload a file of close to 10,000 rows: "Checking your file…" is
+   shown, then the summary appears on the upload screen; there is no "processing" state.
 3. **POS feed (US3)**: as `pending.staff` (a pending pharmacy can manage data), open Feed, enter
    `https://pos.demo/feeds/lakeside` with interval `60`: tested, enabled. Interval `10`: refused. Use the
    bad-rows demo address: enabled, and the next pull shows accepted and rejected rows. Use the refusing and
@@ -77,20 +77,20 @@ scope created outside `guards.ts` and the system-scope call, or a float function
 ## Accessibility check (Principle VII)
 
 The e2e suite runs axe-core on every new screen and state (editor with errors and the feed warning, upload
-idle/error/summary/processing/failed, feed connected and failed, dashboard fresh/out of
+idle/checking/error/summary/failed, feed connected and failed, dashboard fresh/out of
 date/failed feed, preview verified and not verified, catalog results and empty). Then manually, using
 `pharmafind-app/docs/accessibility-checklist.md` (new rows for these screens): complete scenarios 1, 2, 3
 and 4 using only the keyboard; repeat with a screen reader (NVDA or VoiceOver), at 200 percent zoom and 320
 px width (check the rejected-rows table and the listing table reflow); confirm fresh, out of date,
-processing, failed, accepted and rejected are each stated in text.
+failed, accepted and rejected are each stated in text.
 
 ## Vercel readiness
 
 - Add `FEED_SECRET` to the project's environment variables. Root Directory stays `pharmafind-app`.
-- `vercel.json` gains cron entries for `refresh-catalog`, `pull-feeds`, `process-imports` and
+- `vercel.json` gains cron entries for `refresh-catalog`, `pull-feeds` and
   `check-stale-data` (daily on Hobby plans; every 15 minutes needs a plan that allows it). Use the demo
   "run jobs now" button for faster demos.
-- Large-file processing uses `after()` with `maxDuration = 60` on the upload route; check the limit on the
-  plan in use. CSV files are limited to 4 MB for Vercel's request-body limit.
+- Every CSV is processed inside its upload request (no `after()`, no polling); the upload route sets
+  `maxDuration = 60` as headroom. CSV files are limited to 4 MB for Vercel's request-body limit.
 - Mock state (catalog refresh history, listings, imports, feed settings) lives per warm instance and
   resets on cold start or redeploy; the seed rebuilds the catalog and demo data.
