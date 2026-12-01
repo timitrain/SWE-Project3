@@ -12,6 +12,12 @@ fault injection, demo controls, PWA shell) are reused and not repeated.
   Each request carries everything it needs (term, origin, filter, page, selected items) and is answered from
   the data at that moment; the server remembers nothing between requests. The browser keeps the search origin,
   the selection and the results in memory only (never in `localStorage`, cookies or the URL).
+  - **Browser history**: each move between the in-page views (search, results, comparison, details) calls
+    `history.pushState({ view })` with the view name only; a `popstate` handler shows the previous view from the data already in
+    memory, so Back goes from details or the comparison to the results and from the results to the search form. No location, term,
+    selection or result ever enters the history state or the URL (the address bar stays `/pharmacies`). If the in-memory data is gone
+    (refresh, new tab, back from another site), the screen shows the empty search form. Rejected alternative: query parameters or
+    a hash for each view (would put the search in the URL and history, against FR-010).
   - Origin is `{ kind: 'coords', lat, lng }` (current location) or `{ kind: 'address', address }` (typed). The search
     response returns the **resolved coordinates** so later requests (compare distances, directions) never need to
     geocode again and the typed address is not re-sent.
@@ -171,8 +177,8 @@ fault injection, demo controls, PWA shell) are reused and not repeated.
     hiding unknown-accessibility pharmacies, none accessible, no product match, none in stock, distance unavailable, far from region, rate limited, offline),
     comparison (table), selection-refused message, pharmacy details, directions (route, service unavailable, mode unavailable).
   - **Keyboard-only e2e**: search by typing an address, filter on and off, select two results, open the comparison, open details, open directions.
-    Each result has a labelled checkbox ("Compare <pharmacy> <presentation>"); focus moves to the results heading after a search, to the message after a refusal, and back to
-    the triggering control when a view is closed; changes are announced in `aria-live` regions.
+    Each result has a labelled checkbox ("Compare <pharmacy> <presentation>"); focus moves to the results heading after a search, to the heading of the new view on every view change (including Back),
+    to the message after a refusal, and back to the triggering control when a view is closed; changes are announced in `aria-live` regions.
   - **Text states**: "In stock", "Verified pharmacy", "Likely out of date", "Prescription only", "Available without a prescription",
     "Wheelchair accessible", "Not wheelchair accessible" are words, never colour or icon alone; name, stock status, price and presentation are visible on each line without extra taps (FR-033).
   - **320 px reflow test** and **manual checklist** (`docs/accessibility-checklist.md` section G: screen reader reading the comparison table by row and column, 200 percent zoom, target size, current location permission prompt).
